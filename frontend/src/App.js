@@ -31,6 +31,7 @@ import LiveSearch from './Components/LiveSearch/LiveSearch';
 import FloatingWhatsapp from './Components/FloatingWhatsapp/FloatingWhatsapp';
 import Home from './Pages/Home';
 import CheckOut from './Pages/Checkout/CheckOut';
+import Thankyou from './Pages/Thankyou/Thankyou';
 
 function App() {
   return (
@@ -93,6 +94,7 @@ function AppContent() {
         <Route path='/parentcat/:parentId' element={<ProductsByParentCategory />} />
         <Route path='/childcat/:childId' element={<ProductsByChildCategory />} />
         <Route path="/password-reset/:token" element={<PasswordReset />} />
+        <Route path="/thank-you" element={<Thankyou />} />
       </Routes>
       <FooterNew />
       <CartDrawer isCartOpen={isCartOpen} onClose={closeCartDrawer} isSticky={isSticky} />
