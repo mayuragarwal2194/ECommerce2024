@@ -8,11 +8,12 @@ const PhoneVerification = ({ mobileNumber, onVerificationComplete }) => {
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [showRecaptcha, setShowRecaptcha] = useState(true);
 
   // Initialize ReCaptcha only if not already initialized
   const setupRecaptcha = () => {
     if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth,'recaptcha-container', {
+      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         size: 'invisible',
         'expired-callback': () => {
           toast.error('ReCAPTCHA expired, please try again.');
@@ -26,6 +27,24 @@ const PhoneVerification = ({ mobileNumber, onVerificationComplete }) => {
           }
         },
       });
+
+      // Patch the internal _reset method to increase timeout to 10 seconds
+      if (window.recaptchaVerifier._reset) {
+        const originalReset = window.recaptchaVerifier._reset.bind(window.recaptchaVerifier);
+        window.recaptchaVerifier._reset = function () {
+          clearTimeout(this._timer); // Clear any existing timer
+          this._timer = setTimeout(() => {
+            if (typeof this._clear === 'function') {
+              this._clear();
+            }
+            if (typeof this._reject === 'function') {
+              this._reject("Timeout");
+            }
+          }, 10000); // Increase timeout to 10 seconds
+          this._resolve = undefined;
+          this._reject = undefined;
+        };
+      }
     }
   };
 
@@ -71,8 +90,10 @@ const PhoneVerification = ({ mobileNumber, onVerificationComplete }) => {
     setLoading(true);
     try {
       await confirmationResult.confirm(otp); // Confirm the OTP
-      toast.success('Phone number verified successfully!');
-      onVerificationComplete(true); // Pass true to indicate successful verification
+      onVerificationComplete(true); // Indicate successful verification
+
+      // Remove the reCAPTCHA container from the DOM
+      setShowRecaptcha(false);
 
       // Clear reCAPTCHA after successful OTP verification
       if (window.recaptchaVerifier) {
@@ -81,8 +102,8 @@ const PhoneVerification = ({ mobileNumber, onVerificationComplete }) => {
         } catch (clearError) {
           console.error('Error clearing RecaptchaVerifier after verification:', clearError);
         }
+        window.recaptchaVerifier = null; // Reset reference
       }
-      window.recaptchaVerifier = null; // Reset reference
     } catch (error) {
       console.error('Error verifying OTP:', error);
       if (error.code === 'auth/invalid-verification-code') {
@@ -113,7 +134,7 @@ const PhoneVerification = ({ mobileNumber, onVerificationComplete }) => {
     <div className='mb-4'>
       {!isOtpSent ? (
         <div>
-          <div id="recaptcha-container"></div>
+          {showRecaptcha && <div id="recaptcha-container"></div>}
           <button onClick={handleSendOtp} disabled={loading} className='mt-3 px-2 py-1 rounded btn-primary'>
             {loading ? 'Sending...' : 'Send OTP'}
           </button>
