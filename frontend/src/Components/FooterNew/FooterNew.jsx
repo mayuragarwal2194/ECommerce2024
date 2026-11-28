@@ -128,9 +128,9 @@ const FooterNew = () => {
           </div>
         </div>
         <div className="footer-below text-center text-lg-start mt-4">
-          <div className="container">
+          <div className="px-12 px-lg-5">
             <div className="copyright-footer d-flex align-items-center justify-content-between">
-              <div className="flex-1">
+              {/* <div className="flex-1">
                 <div className="footer-dropdown-wrapper">
                   <div className="dropdown dropdown-hover desktop-dropdown position-relative w-fit-content py-1">
                     <button className="dropbtn border-0 bg-transparent d-flex align-items-center gap-2 text-creame cursor-pointer">
@@ -155,7 +155,7 @@ const FooterNew = () => {
                     </div>
                   </div>
                 </div>
-              </div>
+              </div> */}
               <div className="text-lg-start text-center">
                 <p className="mb-0 text-creame">
                   &copy; 2023 Leo & Violette. All Rights Reserved

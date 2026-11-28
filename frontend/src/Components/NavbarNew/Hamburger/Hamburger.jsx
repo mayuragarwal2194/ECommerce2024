@@ -81,7 +81,7 @@ const Hamburger = () => {
               <div className="hamburger-header d-flex align-items-center justify-content-center py-12">
                 <div className="ham-store-logo-wrapper">
                   <Link to="/" aria-label="Visit Homepage" className="ham-store-logo d-block text-decoration-none" onClick={closeMenu}>
-                    <img src="./images/logoBlack.png" className="w-100 h-100" alt="Store Logo" />
+                    <img src="./images/logo_marwar.png" className="w-100 h-100" alt="Store Logo" />
                   </Link>
                 </div>
               </div>

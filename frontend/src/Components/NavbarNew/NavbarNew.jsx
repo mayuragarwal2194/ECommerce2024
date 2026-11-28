@@ -80,7 +80,7 @@ const NavbarNew = ({ isSticky }) => {
           <div className="store-logo-wrapper flex-1">
             <Link to='/' aria-label="Visit FashionFusion Homepage" className="store-logo d-block default-logo">
               <img
-                src={`/images/${isSticky || (location.pathname !== '/') ? 'logoBlack.png' : 'logoWhite.png'}`}
+                src={`/images/${isSticky || (location.pathname !== '/') ? 'logo_marwar.png' : 'logo_marwar.png'}`}
                 className={`w-100 h-100`}
                 alt="Logo"
               />
@@ -196,7 +196,7 @@ const NavbarNew = ({ isSticky }) => {
             </li> */}
           </ul>
           <div className="navbar-right d-flex align-items-center justify-content-end flex-1">
-            <div className="dropdown dropdown-hover country-dropdown desktop-dropdown position-relative">
+            {/* <div className="dropdown dropdown-hover country-dropdown desktop-dropdown position-relative">
               <button className="dropbtn border-0 bg-transparent">
                 Location
                 <i className="ri-arrow-down-s-line"></i>
@@ -213,7 +213,7 @@ const NavbarNew = ({ isSticky }) => {
                   <a href="#service3">Service 3</a>
                 </div>
               </div>
-            </div>
+            </div> */}
             <ul className="nav-icons d-flex align-items-center justify-content-between list-unstyled mb-0">
               <li className="dropdown dropdown-hover user-dropdown desktop-dropdown position-relative">
                 <button className="dropbtn border-0 bg-transparent">
@@ -389,7 +389,7 @@ const NavbarNew = ({ isSticky }) => {
           <div className="store-logo-wrapper">
             <Link to='/' aria-label="Visit FashionFusion Homepage" className="store-logo d-block default-logo">
               <img
-                src={`/images/${isSticky || (location.pathname !== '/') ? 'logoBlack.png' : 'logoWhite.png'}`}
+                src={`/images/${isSticky || (location.pathname !== '/') ? 'logo_marwar.png' : 'logo_marwar.png'}`}
                 className={`w-100 h-100`}
                 alt="Logo"
               />

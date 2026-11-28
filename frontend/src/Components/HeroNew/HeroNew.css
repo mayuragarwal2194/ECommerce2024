@@ -46,6 +46,12 @@
 	padding: 13px 33px;
 	border-radius: 29px;
 	min-width: 118px;
+	transition: all ease 0.2s;
+}
+
+.hero-section .slide-button:hover{
+	background-color: #1c1c1c;
+	border-color: #1c1c1c;
 }
 
 /* Css for Hero Banner- End */

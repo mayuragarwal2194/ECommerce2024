@@ -15,13 +15,13 @@ const HeroNew = () => {
                     <div className="text-center">
                       <h6 className="mb-3">New Arrivals</h6>
                       <h2 className="fw-normal text-uppercase mb-3 letter-5">Beauties</h2>
-                      <div className="slide-buttons d-flex align-items-center gap-4 letter-216">
+                      <div className="slide-buttons letter-216">
                         <Link to={'/'} className="slide-button text-decoration-none text-uppercase d-inline-block" role="button">
                           Women
                         </Link>
-                        <Link to={'/'} className="slide-button text-decoration-none text-uppercase d-inline-block" role="button">
+                        {/* <Link to={'/'} className="slide-button text-decoration-none text-uppercase d-inline-block" role="button">
                           Men
-                        </Link>
+                        </Link> */}
                       </div>
                     </div>
                   </div>

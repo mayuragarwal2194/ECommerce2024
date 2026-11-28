@@ -27,7 +27,8 @@
 .navbar-section.inside-banner,
 .navbar-section.inside-banner .nav-item a,
 .navbar-section.inside-banner .nav-icons svg path {
-  color: #fff;
+  /* color: #fff; */
+  color: #58585a;
   background-color: transparent;
   transition: all 0.2s ease-in-out;
   width: 100%;
@@ -259,6 +260,14 @@
   display: block;
 }
 
+.navbar-section .desktop-menu .nav-item a{
+  transition: all ease 0.02s;
+}
+
+.navbar-section .desktop-menu .nav-item a:hover{
+  color: #bf1e2e !important;
+}
+
 .navbar-section .desktop-menu .nav-item:first-child {
   margin-left: -20px;
 }
@@ -276,8 +285,8 @@
 
 /* Store Logo */
 .navbar-section .store-logo {
-  width: 122px;
-  height: 40px;
+  width: 190px;
+  /* height: 40px; */
 }
 
 .navbar-section.on-top .dropdown-hover .dropbtn {
@@ -419,11 +428,14 @@
 
   /* Logo Behavior on Hover */
   .navbar-section:hover .store-logo {
-    content: url('../../../public/Images/logoBlack.png') !important;
+    content: url('../../../public/Images/logo_marwar.png') !important;
   }
 }
 
 @media (max-width: 576px) { 
+  .navbar-section .store-logo {
+    width: 122px;
+  }
   .navbar-section.inside-banner {
     background-color: rgba(255, 255, 255, 0);
     box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.187);
