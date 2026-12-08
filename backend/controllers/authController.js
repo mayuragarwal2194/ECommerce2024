@@ -99,7 +99,10 @@ exports.confirmEmail = async (req, res) => {
 // Validation middleware for login
 exports.validateLogin = [
   body('email').isEmail().withMessage('Please include a valid email'),
-  body('password').exists().withMessage('Password is required'),
+  body('password')
+    .isString()
+    .notEmpty({ ignore_whitespace: true })
+    .withMessage('Password is required'),
 ];
 
 // Login logic
@@ -122,6 +125,16 @@ exports.login = async (req, res) => {
     // Check if the user is verified
     if (!user.isVerified) {
       return res.status(400).json({ message: 'Please verify your email before logging in' });
+    }
+
+    // Guard against missing/empty password or missing stored hash (e.g. OAuth-only users)
+    if (
+      typeof password !== 'string' ||
+      password.trim().length === 0 ||
+      typeof user.password !== 'string' ||
+      user.password.trim().length === 0
+    ) {
+      return res.status(400).json({ message: 'Invalid Credentials' });
     }
 
     // Compare the passwords
