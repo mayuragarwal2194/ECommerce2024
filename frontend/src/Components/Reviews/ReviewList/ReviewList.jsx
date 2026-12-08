@@ -17,10 +17,18 @@ const ReviewList = ({
             <img
               src={
                 review.userId?.profilePicture
-                  ? `${API_URL}/${review.userId.profilePicture}`
-                  : '/default-profile.png' // Fallback profile picture
+                  ? /^https?:\/\//i.test(review.userId.profilePicture)
+                    ? review.userId.profilePicture
+                    : `${API_URL}/${review.userId.profilePicture}`
+                  : '/Images/default-profile.png' // Fallback profile picture
               }
-              onError={(e) => (e.target.src = '/default-profile.png')} // Error handler
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                if (!e.currentTarget.dataset.fallbackApplied) {
+                  e.currentTarget.dataset.fallbackApplied = 'true';
+                  e.currentTarget.src = '/Images/default-profile.png';
+                }
+              }} // Error handler
               width="50px"
               height="50px"
               className="object-cover object-position-top rounded-circle"
@@ -72,7 +80,7 @@ const ReviewList = ({
                 {review.reviewImages.map((image, index) => (
                   <img
                     key={index}
-                    src={`${API_URL}/${image}`}
+                    src={/^https?:\/\//i.test(image) ? image : `${API_URL}/${image}`}
                     onError={(e) => (e.target.src = '/placeholder-image.png')} // Error handler for images
                     className="rounded"
                     alt="Review"
@@ -88,7 +96,7 @@ const ReviewList = ({
                   <video
                     key={index}
                     controls
-                    src={`${API_URL}/${video}`}
+                    src={/^https?:\/\//i.test(video) ? video : `${API_URL}/${video}`}
                     className="w-100 h-100 object-cover rounded"
                     onError={(e) => {
                       console.error('Error loading video:', e.target.src);

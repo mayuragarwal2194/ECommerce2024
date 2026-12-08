@@ -60,6 +60,42 @@ function checkFileType(file, cb) {
   }
 }
 
+// Dedicated memory-storage upload middleware for Reviews (Cloudinary)
+const reviewImageTypes = /jpeg|jpg|png|webp|gif/;
+const reviewVideoExts = /\.(mp4|webm|mkv)$/;
+const reviewVideoMimeTypes = /^(video\/(mp4|webm|x-matroska)|application\/x-matroska)$/;
+
+const reviewFileFilter = (req, file, cb) => {
+  const extname = path.extname(file.originalname).toLowerCase();
+  const mimetype = (file.mimetype || '').toLowerCase();
+
+  let isAllowed = false;
+  if (file.fieldname === 'reviewImages') {
+    isAllowed = reviewImageTypes.test(extname) && reviewImageTypes.test(mimetype);
+  } else if (file.fieldname === 'reviewVideos') {
+    isAllowed = reviewVideoExts.test(extname) && reviewVideoMimeTypes.test(mimetype);
+  }
+
+  if (isAllowed) {
+    return cb(null, true);
+  }
+
+  const err = new Error(
+    'Invalid file type. Allowed image types: jpeg, jpg, png, webp, gif. Allowed video types: mp4, webm, mkv.'
+  );
+  err.statusCode = 400;
+  return cb(err);
+};
+
+const reviewUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 1024 * 1024 * 5 }, // Limit file size to 5MB
+  fileFilter: reviewFileFilter,
+}).fields([
+  { name: 'reviewImages', maxCount: 10 },
+  { name: 'reviewVideos', maxCount: 5 },
+]);
+
 // Middleware to handle form-data without files
 const uploadNone = multer().none();
 
@@ -68,13 +104,16 @@ const handleMulterError = (err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     return res.status(400).json({ error: 'Multer error: ' + err.message });
   } else if (err) {
-    return res.status(500).json({ error: 'Server error: ' + err.message });
+    const statusCode = err.statusCode || 500;
+    const prefix = statusCode === 400 ? 'Upload error: ' : 'Server error: ';
+    return res.status(statusCode).json({ error: prefix + err.message });
   }
   next();
 };
 
 module.exports = {
   uploadMiddleware,
+  reviewUpload,
   uploadNone,
   handleMulterError
 };

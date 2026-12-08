@@ -83,6 +83,7 @@ const Reviews = ({ productId, setUserProfile }) => {
     } catch (error) {
       console.error('Error submitting review:', error);
       toast.error(error.message || 'Error submitting review.');
+      throw error;
     }
   };
 

@@ -1,5 +1,21 @@
 const mongoose = require('mongoose');
 
+const reviewMediaMetaSchema = new mongoose.Schema({
+  url: {
+    type: String,
+    required: true,
+  },
+  publicId: {
+    type: String,
+    required: true,
+  },
+  resourceType: {
+    type: String,
+    enum: ['image', 'video'],
+    required: true,
+  },
+}, { _id: false });
+
 const reviewSchema = new mongoose.Schema({
   productId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -38,6 +54,18 @@ const reviewSchema = new mongoose.Schema({
       default: [],
     },
   ],
+  reviewMediaMeta: {
+    type: [reviewMediaMetaSchema],
+    default: [],
+  },
+  pendingMediaCleanup: {
+    type: [reviewMediaMetaSchema],
+    default: [],
+  },
+  isPendingDeletion: {
+    type: Boolean,
+    default: false,
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Review', reviewSchema);

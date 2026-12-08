@@ -108,7 +108,6 @@ const ReviewForm = ({ productId, onSubmitSuccess, setUserProfile, closeForm, rev
           setUserProfile,
           'edit'
         );
-        toast.success('Review updated successfully!');
       } else {
         // Add new review
         await onSubmitSuccess(
@@ -117,7 +116,6 @@ const ReviewForm = ({ productId, onSubmitSuccess, setUserProfile, closeForm, rev
           setUserProfile,
           'add'
         );
-        toast.success('Review submitted successfully!');
       }
 
       // Reset the form after successful submission
@@ -132,7 +130,6 @@ const ReviewForm = ({ productId, onSubmitSuccess, setUserProfile, closeForm, rev
       closeForm();
     } catch (error) {
       console.error('Error submitting review:', error);
-      toast.error('Failed to submit review. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -165,13 +162,13 @@ const ReviewForm = ({ productId, onSubmitSuccess, setUserProfile, closeForm, rev
       <div className="media-preview">
         {existingImages.map((img, idx) => (
           <div key={idx} className="preview-item">
-            <img src={`${API_URL}/${img}`} alt="Existing" width="100px" />
+            <img src={/^https?:\/\//i.test(img) ? img : `${API_URL}/${img}`} alt="Existing" width="100px" />
             {/* <button onClick={() => handleRemoveExistingMedia('image', idx)}>Remove</button> */}
           </div>
         ))}
         {existingVideos.map((vid, idx) => (
           <div key={idx} className="preview-item">
-            <video src={`${API_URL}/${vid}`} controls width="100px"></video>
+            <video src={/^https?:\/\//i.test(vid) ? vid : `${API_URL}/${vid}`} controls width="100px"></video>
             {/* <button onClick={() => handleRemoveExistingMedia('video', idx)}>Remove</button> */}
           </div>
         ))}
