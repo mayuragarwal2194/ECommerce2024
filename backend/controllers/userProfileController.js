@@ -2,7 +2,11 @@ const User = require('../models/user');
 const generateToken = require('../utils/generateToken');
 const sendEmail = require('../utils/sendEmail');
 const fs = require('fs');
-// const path = require('path');
+const path = require('path');
+const { uploadBuffer, deleteAsset, isRemoteUrl } = require('../services/mediaService');
+
+const CLOUDINARY_PROFILE_FOLDER = 'marwar_shop/users/profile_pictures';
+const USER_PROFILE_UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads', 'user', 'profilePicture');
 
 
 // Profile
@@ -95,6 +99,7 @@ exports.editUser = async (req, res) => {
 
 // Update profile picture
 exports.updateProfilePicture = async (req, res) => {
+  let uploadedAsset = null;
   try {
     const userId = req.user.id; // Get user ID from token
     const user = await User.findById(userId);
@@ -103,49 +108,96 @@ exports.updateProfilePicture = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Handle profile picture upload
-    let profilePicturePath = '';
-    if (req.files && req.files.length > 0) {
-      const file = req.files.find(file => file.fieldname === 'profilePicture');
-      if (file) {
-        // Check if the user already has a profile picture and delete it
-        if (user.profilePicture) {
-          const oldImagePath = user.profilePicture;
+    const file =
+      req.file ||
+      (Array.isArray(req.files)
+        ? req.files.find((item) => item.fieldname === 'profilePicture')
+        : null);
 
-          // Check if the file exists before attempting to delete
-          fs.access(oldImagePath, fs.constants.F_OK, (err) => {
-            if (err) {
-              console.error('File does not exist:', oldImagePath);
-              return;
-            }
-
-            // Delete the old image
-            fs.unlink(oldImagePath, (err) => {
-              if (err) {
-                console.error('Failed to delete old image:', err);
-              } else {
-                console.log('Successfully deleted old image:', oldImagePath);
-              }
-            });
-          });
-        }
-
-        // Store the uploaded file path
-        profilePicturePath = file.path;
-      }
-    }
-
-    if (!profilePicturePath) {
+    if (!file || !Buffer.isBuffer(file.buffer)) {
       return res.status(400).json({ message: 'No profile picture uploaded' });
     }
 
-    // Update user profile picture path
-    user.profilePicture = profilePicturePath;
-    await user.save();
+    const oldProfilePicture = user.profilePicture;
+    const oldPublicId = user.profilePicturePublicId;
+    const versionFilter = typeof user.__v === 'number'
+      ? { __v: user.__v }
+      : { $or: [{ __v: { $exists: false } }, { __v: null }] };
 
-    res.json({ message: 'Profile picture updated successfully', profilePicture: user.profilePicture });
+    const uploaded = await uploadBuffer(file.buffer, {
+      folder: CLOUDINARY_PROFILE_FOLDER,
+      resourceType: 'image',
+    });
+    uploadedAsset = uploaded;
+
+    // Atomically update only profile picture fields if version matches
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: userId, ...versionFilter },
+      {
+        $set: {
+          profilePicture: uploaded.url,
+          profilePicturePublicId: uploaded.publicId,
+        },
+        $inc: { __v: 1 },
+      },
+      { new: true }
+    );
+
+    if (!updatedUser) {
+      try {
+        await deleteAsset(uploaded.publicId, 'image');
+      } catch (rollbackErr) {
+        console.error('Failed to roll back conflicting profile picture:', rollbackErr.message);
+      }
+      uploadedAsset = null;
+      return res.status(409).json({
+        message: 'Profile picture was updated concurrently. Please refresh and try again.',
+      });
+    }
+
+    // DB persistence succeeded; prevent catch block from rolling back active asset
+    uploadedAsset = null;
+
+    // Clean up previous asset only after DB persistence succeeds
+    if (oldPublicId && oldPublicId !== uploaded.publicId) {
+      try {
+        const isReferencedElsewhere = await User.exists({
+          _id: { $ne: userId },
+          profilePicturePublicId: oldPublicId,
+        });
+        if (!isReferencedElsewhere) {
+          await deleteAsset(oldPublicId, 'image');
+        }
+      } catch (cleanupErr) {
+        console.error('Failed to delete old Cloudinary profile picture:', cleanupErr.message);
+      }
+    } else if (oldProfilePicture && !isRemoteUrl(oldProfilePicture)) {
+      const fullPath = path.resolve(__dirname, '..', oldProfilePicture);
+      if (fullPath.startsWith(USER_PROFILE_UPLOADS_DIR + path.sep)) {
+        try {
+          await fs.promises.unlink(fullPath);
+        } catch (unlinkErr) {
+          if (unlinkErr.code !== 'ENOENT') {
+            console.error('Failed to delete legacy local profile picture:', unlinkErr.message);
+          }
+        }
+      } else {
+        console.error('Refusing to delete file outside profile uploads directory:', oldProfilePicture);
+      }
+    }
+
+    res.json({ message: 'Profile picture updated successfully', profilePicture: updatedUser.profilePicture });
   } catch (error) {
     console.error('Error updating profile picture:', error);
+
+    if (uploadedAsset && uploadedAsset.publicId) {
+      try {
+        await deleteAsset(uploadedAsset.publicId, 'image');
+      } catch (rollbackErr) {
+        console.error('Failed to roll back uploaded profile picture:', rollbackErr.message);
+      }
+    }
+
     res.status(500).json({ message: 'Internal server error' });
   }
 };

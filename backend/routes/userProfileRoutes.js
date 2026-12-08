@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { uploadMiddleware, handleMulterError } = require('../config/multerConfig');
+const { profilePictureUpload, handleMulterError } = require('../config/multerConfig');
 const { getUserProfile, editUser, updateProfilePicture } = require('../controllers/userProfileController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 
@@ -10,6 +10,6 @@ router.get('/profile', authMiddleware, getUserProfile);
 router.put('/edit', authMiddleware, editUser);
 
 // Route to upload/update profile picture
-router.put('/profile-picture', authMiddleware, uploadMiddleware, handleMulterError, updateProfilePicture);
+router.put('/profile-picture', authMiddleware, profilePictureUpload, handleMulterError, updateProfilePicture);
 
 module.exports = router;

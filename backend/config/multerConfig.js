@@ -96,6 +96,27 @@ const reviewUpload = multer({
   { name: 'reviewVideos', maxCount: 5 },
 ]);
 
+// Dedicated memory-storage upload middleware for User Profile Picture (Cloudinary)
+const profilePictureExts = /\.(jpeg|jpg|png|webp|gif)$/;
+const profilePictureMimeTypes = /^image\/(jpeg|jpg|png|webp|gif)$/;
+
+const profilePictureUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 1024 * 1024 * 5 }, // Limit file size to 5MB
+  fileFilter: (req, file, cb) => {
+    const extname = path.extname(file.originalname || '').toLowerCase();
+    const mimetype = (file.mimetype || '').toLowerCase();
+
+    if (profilePictureExts.test(extname) && profilePictureMimeTypes.test(mimetype)) {
+      return cb(null, true);
+    }
+
+    const err = new Error('Invalid file type. Allowed image types: jpeg, jpg, png, webp, gif.');
+    err.statusCode = 400;
+    return cb(err);
+  },
+}).single('profilePicture');
+
 // Middleware to handle form-data without files
 const uploadNone = multer().none();
 
@@ -114,6 +135,7 @@ const handleMulterError = (err, req, res, next) => {
 module.exports = {
   uploadMiddleware,
   reviewUpload,
+  profilePictureUpload,
   uploadNone,
   handleMulterError
 };

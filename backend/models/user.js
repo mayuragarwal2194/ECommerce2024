@@ -45,6 +45,10 @@ const UserSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  profilePicturePublicId: {
+    type: String,
+    default: ''
+  },
   deliveryInfo: [
     {
       type: mongoose.Schema.Types.ObjectId,

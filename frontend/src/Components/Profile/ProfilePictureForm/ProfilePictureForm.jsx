@@ -35,7 +35,9 @@ const ProfilePictureForm = ({ userProfile, setUserProfile }) => {
         setUserProfile({
           ...userProfile,
           profilePicture: data.profilePicture
-            ? `${API_URL}/${data.profilePicture}`
+            ? /^https?:\/\//i.test(data.profilePicture)
+              ? data.profilePicture
+              : `${API_URL}/${data.profilePicture}`
             : userProfile.profilePicture,
         });
         setProfilePicture(null); // Reset the file input
