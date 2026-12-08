@@ -1,6 +1,8 @@
 import React, { createContext, useState, useContext, useEffect, useCallback, useMemo } from 'react';
 import { addToCart as addToCartAPI, getCart, removeFromCart as removeFromCartAPI, updateQuantityInCart, applyCoupon as applyCouponAPI } from '../services/api';
 import Cookies from 'js-cookie';
+import { useUser } from './UserContext';
+import { isAuthenticated } from '../Components/Utils/utils';
 
 // Create the CartContext
 const CartContext = createContext();
@@ -12,6 +14,7 @@ export const CartProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [couponDiscount, setCouponDiscount] = useState(0);
+  const { userInfo, loading: userLoading } = useUser();
 
 
   // Hardcoded shipping charge
@@ -33,7 +36,7 @@ export const CartProvider = ({ children }) => {
   }, []);
 
   // Fetch cart data
-  const fetchCart = async () => {
+  const fetchCart = useCallback(async () => {
     setLoading(true);
     setError(null);
 
@@ -46,7 +49,7 @@ export const CartProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
 
   // Function to update the quantity of an item in the cart
@@ -149,10 +152,21 @@ export const CartProvider = ({ children }) => {
     }
   }, []);
 
-  // Fetch cart data on component mount
+  // Fetch cart data when authentication is ready
   useEffect(() => {
-    fetchCart();
-  }, []);
+    if (userLoading) {
+      return;
+    }
+
+    if (isAuthenticated()) {
+      fetchCart();
+    } else {
+      setCart({ items: [], totalPrice: 0, totalWeight: 0, finalTotal: 0, coupon: null });
+      setCouponDiscount(0);
+      setError(null);
+      setLoading(false);
+    }
+  }, [userInfo, userLoading, fetchCart]);
 
 
   const applyCoupon = useCallback(async (code) => {

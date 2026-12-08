@@ -27,7 +27,7 @@ const LiveSearch = () => {
         // Fetch products and categories when the component mounts
         const fetchData = async () => {
             try {
-                console.log("Fetching all data...");
+                // console.log("Fetching all data...");
                 const productsData = await getAllProducts();
                 const topCategoriesData = await fetchTopCategories();
                 const parentCategoriesData = await fetchParentCategories();
@@ -50,7 +50,7 @@ const LiveSearch = () => {
             setFilteredProducts([]);
             setFilteredCategories([]);
         } else {
-            console.log("Filtering data for search term:", searchTerm);
+            // console.log("Filtering data for search term:", searchTerm);
 
             const filteredProducts = products.filter(product =>
                 product.itemName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -63,8 +63,8 @@ const LiveSearch = () => {
                 ...childCategories.filter(category => category.name.toLowerCase().includes(searchTerm.toLowerCase())),
             ];
 
-            console.log("Filtered products:", filteredProducts);
-            console.log("Filtered categories:", filteredCategories);
+            // console.log("Filtered products:", filteredProducts);
+            // console.log("Filtered categories:", filteredCategories);
 
             setFilteredProducts(filteredProducts);
             setFilteredCategories(filteredCategories);
@@ -72,7 +72,7 @@ const LiveSearch = () => {
     }, [searchTerm, products, topCategories, parentCategories, childCategories]);
 
     const handleSearchChange = (event) => {
-        console.log("Search term updated:", event.target.value);
+        // console.log("Search term updated:", event.target.value);
         setSearchTerm(event.target.value);
     };
 
@@ -149,21 +149,21 @@ const LiveSearch = () => {
                                 <h6 className="mt-3">Categories</h6>
                                 <ul className="list-group mt-2 search-results-list list-unstyled d-flex flex-row gap-4">
                                     {filteredCategories.map((category) => {
-                                        console.log("Filtered category:", category);
+                                        // console.log("Filtered category:", category);
 
                                         let categoryUrl = ""; // Determine URL based on category type
                                         if (category.topCategory) {
                                             // ParentCategory
                                             categoryUrl = `/parentcat/${category._id}`;
-                                            console.log(`ParentCategory URL: ${categoryUrl}`);
+                                            // console.log(`ParentCategory URL: ${categoryUrl}`);
                                         } else if (category.parent) {
                                             // ChildCategory
                                             categoryUrl = `/childcat/${category._id}`;
-                                            console.log(`ChildCategory URL: ${categoryUrl}`);
+                                            // console.log(`ChildCategory URL: ${categoryUrl}`);
                                         } else {
                                             // TopCategory
                                             categoryUrl = `/${category.name.toLowerCase().replace(/\s+/g, '-')}`;
-                                            console.log(`TopCategory URL: ${categoryUrl}`);
+                                            // console.log(`TopCategory URL: ${categoryUrl}`);
                                         }
 
                                         return (

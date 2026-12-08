@@ -1,6 +1,8 @@
 // WishlistContext.js
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getWishlist, addToWishlist, removeFromWishlist as removeWishlistAPI } from '../services/api';
+import { useUser } from './UserContext';
+import { isAuthenticated } from '../Components/Utils/utils';
 
 const WishlistContext = createContext();
 
@@ -8,13 +10,27 @@ export const WishlistProvider = ({ children }) => {
     const [wishlist, setWishlist] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const { userInfo, loading: userLoading } = useUser();
 
     // Derived state for wishlist count
     const wishlistCount = wishlist.length;
 
-    // Fetch the wishlist items when the component mounts
+    // Fetch the wishlist items when authentication is ready
     useEffect(() => {
+        if (userLoading) {
+            return;
+        }
+
+        if (!isAuthenticated()) {
+            setWishlist([]);
+            setError(null);
+            setLoading(false);
+            return;
+        }
+
         const fetchWishlist = async () => {
+            setLoading(true);
+            setError(null);
             try {
                 const products = await getWishlist();
                 setWishlist(products);
@@ -27,7 +43,7 @@ export const WishlistProvider = ({ children }) => {
         };
 
         fetchWishlist();
-    }, []);
+    }, [userInfo, userLoading]);
 
     // Add item to wishlist and update state
     const addToWishlistContext = async (productId, variantId) => {
