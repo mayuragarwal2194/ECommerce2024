@@ -2,13 +2,15 @@ const express = require('express');
 const { addCoupon, deleteCoupon, editCoupon, verifyCoupon, applyDiscount, getAllCoupons, removeCoupon } = require('../controllers/couponController');
 const { uploadNone } = require('../config/multerConfig');
 const { authMiddleware } = require('../middleware/authMiddleware');
+const { adminAuthMiddleware, requirePermission } = require('../middleware/adminAuthMiddleware');
+const { auditAdminMutation } = require('../services/auditLogService');
 const router = express.Router();
 
 // Route for adding a coupon (protected for admin only)
-router.post('/', uploadNone, addCoupon);
-router.delete('/:id', deleteCoupon);
-router.put('/:id', uploadNone, editCoupon);
-router.get('/', getAllCoupons);
+router.post('/', adminAuthMiddleware, requirePermission('coupons.manage'), auditAdminMutation('coupon.created', 'Coupon'), uploadNone, addCoupon);
+router.delete('/:id', adminAuthMiddleware, requirePermission('coupons.manage'), auditAdminMutation('coupon.deleted', 'Coupon'), deleteCoupon);
+router.put('/:id', adminAuthMiddleware, requirePermission('coupons.manage'), auditAdminMutation('coupon.updated', 'Coupon'), uploadNone, editCoupon);
+router.get('/', adminAuthMiddleware, requirePermission('coupons.view'), getAllCoupons);
 
 // Verify coupon route
 router.post('/verify', uploadNone, verifyCoupon);

@@ -1,5 +1,7 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const crypto = require('crypto');
 const path = require('path');
 const bodyParser = require('body-parser');
 const dotenv = require('dotenv');
@@ -16,11 +18,57 @@ dotenv.config({ path: './.env' });
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
+const normalizeOrigin = (value) =>
+  typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+
+const buildAllowedOrigins = () => {
+  const origins = new Set();
+  const candidates = [
+    process.env.FRONTEND_URL,
+    process.env.ADMIN_URL,
+    ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : []),
+  ];
+
+  for (const item of candidates) {
+    const normalized = normalizeOrigin(item);
+    if (normalized) {
+      origins.add(normalized);
+    }
+  }
+
+  return origins;
+};
+
+const allowedOrigins = buildAllowedOrigins();
+
 // Middleware
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use((req, res, next) => {
+  const incomingId = req.headers['x-request-id'];
+  req.requestId =
+    typeof incomingId === 'string' && incomingId.trim().length > 0
+      ? incomingId.trim().slice(0, 128)
+      : crypto.randomUUID();
+  res.setHeader('X-Request-Id', req.requestId);
+  next();
+});
 app.use(bodyParser.json());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) {
+        return callback(null, true);
+      }
+      const normalized = normalizeOrigin(origin);
+      if (allowedOrigins.has(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+  })
+);
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Import routes
@@ -41,6 +89,13 @@ const cartRoutes = require('./routes/cartRoutes');
 const shippingRoutes = require('./routes/shippingRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const couponRoutes = require('./routes/couponRoutes');
+const adminAuthRoutes = require('./routes/adminAuthRoutes');
+const {
+  roleRouter: adminRoleRoutes,
+  accountRouter: adminAccountRoutes,
+  permissionRouter: adminPermissionRoutes,
+} = require('./routes/adminRbacRoutes');
+const adminAuditLogRoutes = require('./routes/adminAuditLogRoutes');
 
 // Function to recreate indexes
 const recreateIndexes = async () => {
@@ -77,6 +132,11 @@ const startServer = async () => {
 
     app.use('/api/v1/payment', paymentRoutes);
     app.use('/api/v1/coupon', couponRoutes);
+    app.use('/api/v1/admin/auth', adminAuthRoutes);
+    app.use('/api/v1/admin/roles', adminRoleRoutes);
+    app.use('/api/v1/admin/accounts', adminAccountRoutes);
+    app.use('/api/v1/admin/permissions', adminPermissionRoutes);
+    app.use('/api/v1/admin/audit-logs', adminAuditLogRoutes);
 
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
