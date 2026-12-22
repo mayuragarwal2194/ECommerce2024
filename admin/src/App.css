@@ -1,31 +1,14 @@
-:root {
-  --shopper-red: #ff4141;
+/* Central dark-theme synchronization for ToastContainer instances */
+html.dark {
+  --toastify-color-light: var(--theme-surface-elevated);
+  --toastify-text-color-light: var(--theme-text-primary);
 }
 
-
-.btn_fill_red{
-  background-color: var(--shopper-red);
-  border: 1px solid var(--shopper-red);
-  transition: all ease 0.2s;
+.dark .Toastify__toast-theme--light {
+  border: 1px solid var(--theme-border);
 }
 
-.btn_fill_red:hover{
-  background-color: transparent !important;
-  color: var(--shopper-red) !important;
-}
-
-.cursor-pointer{
-  cursor: pointer;
-}
-
-.object-cover {
-  object-fit: cover;
-}
-
-.object-top{
-  object-position: top;
-}
-
-.w-fit-content{
-  width: fit-content;
+.dark .Toastify__close-button--light {
+  color: var(--theme-text-secondary);
+  opacity: 0.75;
 }

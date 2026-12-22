@@ -45,6 +45,7 @@ const AdminPanel = ({ activeTab: initialTab }) => {
       setProducts(data);
     } catch (error) {
       console.error('Error fetching products:', error);
+      throw error;
     }
   };
 
@@ -75,7 +76,11 @@ const AdminPanel = ({ activeTab: initialTab }) => {
         <ProductForm fetchProducts={fetchProducts} productId={productId} />
       )}
       {activeTab === 'viewProducts' && (
-        <ViewProducts products={products} fetchProducts={fetchProducts} />
+        <ViewProducts
+          products={products}
+          fetchProducts={fetchProducts}
+          parentCategories={parentCategories}
+        />
       )}
       {activeTab === 'addTopCategory' && (
         <AddTopCategory />

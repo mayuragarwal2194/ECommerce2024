@@ -7,30 +7,46 @@ const ShopContextProvider = ({ children }) => {
   const [allProducts, setAllProducts] = useState([]);
   const [parentCategories, setParentCategories] = useState([]);
   const [childCategories, setChildCategories] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState('');
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
   const [cartItems, setCartItems] = useState({});
 
   useEffect(() => {
-    const fetchProducts = async () => {
+    const loadInitialProducts = async () => {
       try {
+        setProductsLoading(true);
+        setProductsError('');
         const products = await getAllProducts();
-        setAllProducts(products);
+        setAllProducts(Array.isArray(products) ? products : []);
       } catch (error) {
         console.error('Error fetching products', error);
+        setProductsError(error.message || 'Failed to load products.');
+      } finally {
+        setProductsLoading(false);
       }
     };
 
     const fetchCategories = async () => {
       try {
-        const parents = await getParentCategories();
-        const children = await getChildCategories();
-        setParentCategories(parents);
-        setChildCategories(children);
+        setCategoriesLoading(true);
+        setCategoriesError('');
+        const [parents, children] = await Promise.all([
+          getParentCategories(),
+          getChildCategories(),
+        ]);
+        setParentCategories(Array.isArray(parents) ? parents : []);
+        setChildCategories(Array.isArray(children) ? children : []);
       } catch (error) {
         console.error('Error fetching categories', error);
+        setCategoriesError(error.message || 'Failed to load categories.');
+      } finally {
+        setCategoriesLoading(false);
       }
     };
 
-    fetchProducts();
+    loadInitialProducts();
     fetchCategories();
   }, []);
 
@@ -81,10 +97,15 @@ const ShopContextProvider = ({ children }) => {
 
   const fetchProducts = async () => {
     try {
+      setProductsLoading(true);
+      setProductsError('');
       const products = await getAllProducts();
-      setAllProducts(products);
+      setAllProducts(Array.isArray(products) ? products : []);
     } catch (error) {
       console.error('Error fetching products', error);
+      setProductsError(error.message || 'Failed to load products.');
+    } finally {
+      setProductsLoading(false);
     }
   };
 
@@ -92,6 +113,10 @@ const ShopContextProvider = ({ children }) => {
     allProducts,
     parentCategories,
     childCategories,
+    productsLoading,
+    productsError,
+    categoriesLoading,
+    categoriesError,
     cartItems,
     addToCart,
     removeFromCart,

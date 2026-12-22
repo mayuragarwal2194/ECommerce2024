@@ -1,55 +1,87 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { API_URL } from '../../../Services/api';
+import { toast } from 'react-toastify';
+import { adminFetch, API_URL } from '../../../Services/api';
+import { Input } from '../../UI';
+import CategoryFormLayout from '../Shared/CategoryFormLayout';
+import CategoryImageUploadCard from '../Shared/CategoryImageUploadCard';
+import CategoryToggleSwitch from '../Shared/CategoryToggleSwitch';
+
+const initialCategoryState = {
+  name: '',
+  megaMenu: false,
+  showInNavbar: true,
+  topImage: null,
+  imageUrl: '',
+};
 
 const AddTopCategory = () => {
-  const initialCategoryState = {
-    name: '',
-    megaMenu: false,
-    showInNavbar: true,
-    topImage: null, // For file upload
-    imageUrl: '', // URL of the image for edit mode
-  }
-
   const location = useLocation();
   const navigate = useNavigate();
   const [category, setCategory] = useState(initialCategoryState);
   const [isEditMode, setIsEditMode] = useState(false);
   const [image, setImage] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (location.state?.category) {
       setCategory({
+        ...initialCategoryState,
         ...location.state.category,
-        imageUrl: location.state.category.topImage // Assuming childImage contains the relative path
+        megaMenu: Boolean(location.state.category.megaMenu),
+        showInNavbar:
+          location.state.category.showInNavbar !== undefined
+            ? Boolean(location.state.category.showInNavbar)
+            : true,
+        imageUrl: location.state.category.topImage || '',
       });
       setIsEditMode(true);
     }
   }, [location.state]);
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setCategory({
-      ...category,
-      [name]: type === 'checkbox' ? checked : value,
-    });
-    console.log(`Field changed: ${name}, Value: ${type === 'checkbox' ? checked : value}`); // Log field changes
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
+
+  const handleNameChange = (e) => {
+    if (nameError) setNameError('');
+    setCategory((prev) => ({ ...prev, name: e.target.value }));
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setImage(file);
-      setImagePreview(URL.createObjectURL(file));
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
     }
+    setImage(file);
+    setImagePreview(URL.createObjectURL(file));
   };
 
+  const handleClearStagedImage = () => {
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImage(null);
+    setImagePreview('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
+    const trimmedName = (category.name || '').trim();
+    if (trimmedName.length < 3) {
+      setNameError('Category name must be at least 3 characters.');
+      return;
+    }
+
+    setSubmitting(true);
 
     const formData = new FormData();
     formData.append('name', category.name);
@@ -64,7 +96,7 @@ const AddTopCategory = () => {
       : `${API_URL}/api/v1/topcategories`;
 
     try {
-      const response = await fetch(url, {
+      const response = await adminFetch(url, {
         method: isEditMode ? 'PUT' : 'POST',
         body: formData,
       });
@@ -74,83 +106,88 @@ const AddTopCategory = () => {
           ? 'Top category updated successfully!'
           : 'Top category added successfully!';
 
-        setCategory(initialCategoryState); // Reset form state
-        setImage(null); // Reset image file state
-        setImagePreview(''); // Reset image preview state
-        navigate('/viewtopcategory', { state: { message: successMessage } }); // Redirect to view page after success
+        setCategory(initialCategoryState);
+        setImage(null);
+        setImagePreview('');
+        navigate('/viewtopcategory', { state: { message: successMessage } });
       } else {
         const errorData = await response.json();
         toast.error(errorData.message || 'Failed to add or update top category');
       }
-    } catch (error) {
+    } catch {
       toast.error('Error adding or updating top category');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-
-  const imageSrc = imagePreview || (category.imageUrl ? `http://localhost:5000/${category.imageUrl}` : '');
-
   return (
-    <div className="add-category">
-      <h2 className="mb-4">{isEditMode ? 'Edit Top Category' : 'Add Top Category'}</h2>
-      <form onSubmit={handleSubmit} className="d-flex flex-column align-items-start gap-3">
-        <input
-          type="text"
-          name="name"
-          value={category.name}
-          onChange={handleChange}
-          placeholder="Category Name"
-          required
-          className="px-2"
-          autoComplete="true"
-        />
-        <div className='d-flex align-items-center gap-3'>
-          <div className="form-check">
-            <label className='form-check-label cursor-pointer' htmlFor='megaMenu'>Mega Menu:</label>
-            <input
-              type="checkbox"
-              className="form-check-input"
-              name="megaMenu"
-              id='megaMenu'
-              checked={category.megaMenu}
-              onChange={handleChange}
-            />
-          </div>
-          <div className='form-check'>
-            <label className='form-check-label cursor-pointer' htmlFor='showInNavbar'>
-              Show in Navbar:
-            </label>
-            <input
-              type="checkbox"
-              className="form-check-input"
-              name="showInNavbar"
-              id='showInNavbar'
-              checked={category.showInNavbar}
-              onChange={handleChange}
-            />
-          </div>
-        </div>
-        <div>
-          <label className='cursor-pointer d-block mb-1' htmlFor='topImage'>Top Image:</label>
-          <input
-            type="file"
-            name="topImage"
-            id='topImage'
-            onChange={handleFileChange}
-            accept="image/*"
+    <CategoryFormLayout
+      formId="top-category-form"
+      onSubmit={handleSubmit}
+      backTo="/viewtopcategory"
+      backLabel="Back to Top Categories"
+      levelLabel="Level 1 · Top Category"
+      title={isEditMode ? 'Edit Top Category' : 'Add Top Category'}
+      saveLabel={isEditMode ? 'Save Top Category' : 'Add Top Category'}
+      mobileSaveLabel="Save"
+      submitting={submitting}
+      onCancel={() => navigate('/viewtopcategory')}
+      detailsTitle="Category Details"
+      detailsContent={
+        <>
+          <Input
+            label="Category Name"
+            type="text"
+            name="name"
+            value={category.name}
+            onChange={handleNameChange}
+            placeholder="e.g. Men, Women, Accessories"
+            error={nameError}
+            required
+            autoComplete="on"
+            disabled={submitting}
           />
-        </div>
-        {imageSrc && (
-          <div className="image-preview">
-            <img src={imageSrc} alt="Image Preview" className="img-thumbnail mt-2" width="150px" />
+
+          <div className="divide-y divide-border border-t border-border pt-2">
+            <CategoryToggleSwitch
+              id="megaMenu"
+              label="Mega Menu"
+              description="Expand child columns inside storefront mega menu"
+              checked={category.megaMenu}
+              onChange={(checked) =>
+                setCategory((prev) => ({ ...prev, megaMenu: checked }))
+              }
+              disabled={submitting}
+            />
+            <CategoryToggleSwitch
+              id="showInNavbar"
+              label="Show in Navbar"
+              description="Display in primary storefront header navigation"
+              checked={category.showInNavbar}
+              onChange={(checked) =>
+                setCategory((prev) => ({ ...prev, showInNavbar: checked }))
+              }
+              disabled={submitting}
+            />
           </div>
-        )}
-        <button type="submit" className="btn_fill_red text-white px-4 py-2 mt-4 rounded cursor-pointer fw-500">
-          {isEditMode ? 'Update Top Category' : 'Add Top Category'}
-        </button>
-      </form>
-      <ToastContainer />
-    </div>
+        </>
+      }
+      imageContent={
+        <CategoryImageUploadCard
+          title="Category Image"
+          inputId="topImage"
+          inputName="topImage"
+          existingImageUrl={category.imageUrl}
+          previewUrl={imagePreview}
+          hasStagedFile={Boolean(image)}
+          alt={category.name || 'Top category preview'}
+          onFileSelect={handleFileSelect}
+          onClearStaged={handleClearStagedImage}
+          disabled={submitting}
+        />
+      }
+    />
   );
 };
 

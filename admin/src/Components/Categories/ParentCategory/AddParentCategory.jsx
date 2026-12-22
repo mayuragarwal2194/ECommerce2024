@@ -1,68 +1,109 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { API_URL, getTopCategories } from '../../../Services/api';
+import { toast } from 'react-toastify';
+import { adminFetch, API_URL, getTopCategories } from '../../../Services/api';
+import { Input, Select } from '../../UI';
+import CategoryFormLayout from '../Shared/CategoryFormLayout';
+import CategoryImageUploadCard from '../Shared/CategoryImageUploadCard';
+import CategoryToggleSwitch from '../Shared/CategoryToggleSwitch';
+
+const initialCategoryState = {
+  name: '',
+  megaMenu: false,
+  showInNavbar: true,
+  topCategory: '',
+  parentImage: '',
+  imageUrl: '',
+};
 
 const AddParentCategory = () => {
-  const initialCategoryState = {
-    name: '',
-    megaMenu: false,
-    showInNavbar: true,
-    topCategory: '',
-    parentImage: '',  // Add parentImage to the initial state
-    imageUrl: '' // URL of the image for edit mode
-  };
-
   const location = useLocation();
   const navigate = useNavigate();
   const [category, setCategory] = useState(initialCategoryState);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [topCategories, setTopCategories] = useState([]);  // State to store top categories
-  const [image, setImage] = useState(null); // State for the image file
-  const [imagePreview, setImagePreview] = useState(''); // State for image preview URL
+  const [topCategories, setTopCategories] = useState([]);
+  const [image, setImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [errors, setErrors] = useState({ name: '', topCategory: '' });
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (location.state?.category) {
+      const cat = location.state.category;
       setCategory({
-        ...location.state.category,
-        imageUrl: location.state.category.parentImage // Assuming childImage contains the relative path
+        ...initialCategoryState,
+        ...cat,
+        megaMenu: Boolean(cat.megaMenu),
+        showInNavbar:
+          cat.showInNavbar !== undefined ? Boolean(cat.showInNavbar) : true,
+        topCategory: cat.topCategory?._id || cat.topCategory || '',
+        imageUrl: cat.parentImage || '',
       });
       setIsEditMode(true);
     }
   }, [location.state]);
 
   useEffect(() => {
-    // Fetch top categories when the component mounts
     const fetchTopCategories = async () => {
       try {
         const data = await getTopCategories();
-        setTopCategories(data);
-      } catch (error) {
+        setTopCategories(Array.isArray(data) ? data : []);
+      } catch {
         toast.error('Failed to fetch top categories');
       }
     };
     fetchTopCategories();
   }, []);
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setCategory({
-      ...category,
-      [name]: type === 'checkbox' ? checked : value,
-    });
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
+
+  const handleFieldChange = (field, value) => {
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: '' }));
+    }
+    setCategory((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setImage(file); // Set the file to state
-      setImagePreview(URL.createObjectURL(file)); // Set the preview URL
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
     }
+    setImage(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleClearStagedImage = () => {
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImage(null);
+    setImagePreview('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
+    const nextErrors = { name: '', topCategory: '' };
+    if ((category.name || '').trim().length < 3) {
+      nextErrors.name = 'Category name must be at least 3 characters.';
+    }
+    if (!category.topCategory) {
+      nextErrors.topCategory = 'Please select a Top Category.';
+    }
+    if (nextErrors.name || nextErrors.topCategory) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setSubmitting(true);
 
     const formData = new FormData();
     formData.append('name', category.name);
@@ -71,7 +112,7 @@ const AddParentCategory = () => {
     formData.append('topCategory', category.topCategory);
 
     if (image) {
-      formData.append('parentImage', image); // Append the image file
+      formData.append('parentImage', image);
     }
 
     const url = isEditMode
@@ -79,83 +120,70 @@ const AddParentCategory = () => {
       : `${API_URL}/api/v1/parentcategories`;
 
     try {
-      const response = await fetch(url, {
+      const response = await adminFetch(url, {
         method: isEditMode ? 'PUT' : 'POST',
         body: formData,
       });
 
       if (response.ok) {
-        toast.success(isEditMode ? 'Category updated successfully!' : 'Category added successfully!');
-        setCategory(initialCategoryState); // Reset form state
-        setImage(null); // Reset image file state
-        setImagePreview(''); // Reset image preview state
-        navigate('/parentcategories/view', { state: { message: `Category ${isEditMode ? 'updated' : 'added'} successfully` } }); // Redirect to view page after success
+        toast.success(
+          isEditMode ? 'Category updated successfully!' : 'Category added successfully!'
+        );
+        setCategory(initialCategoryState);
+        setImage(null);
+        setImagePreview('');
+        navigate('/parentcategories/view', {
+          state: { message: `Category ${isEditMode ? 'updated' : 'added'} successfully` },
+        });
       } else {
         const errorData = await response.json();
         toast.error(errorData.message || 'Failed to add or update category');
       }
-    } catch (error) {
+    } catch {
       toast.error('Error adding or updating category');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const imageSrc = imagePreview || (category.imageUrl ? `http://localhost:5000/${category.imageUrl}` : '');
-
   return (
-    <div className="add-category">
-      <h2 className="mb-4">
-        {isEditMode ? 'Edit Parent Category' : 'Add Parent Category'}
-      </h2>
-      <form onSubmit={handleSubmit} className="d-flex flex-column align-items-start gap-3">
-        <input
-          type="text"
-          name="name"
-          value={category.name}
-          onChange={handleChange}
-          placeholder="Category Name"
-          required
-          className="px-2"
-          autoComplete="true"
-        />
-        <div>
-          <div className='form-check'>
-            <label htmlFor='megaMenu' className='form-check-label cursor-pointer'>
-              Mega Menu:
-            </label>
-            <input
-              type="checkbox"
-              name="megaMenu"
-              id="megaMenu"
-              checked={category.megaMenu}
-              onChange={handleChange}
-              className='form-check-input'
-            />
-          </div>
-          <div className='form-check'>
-            <label htmlFor='showInNavbar' className='form-check-label cursor-pointer'>
-              Show in Navbar:
-            </label>
-            <input
-              type="checkbox"
-              name="showInNavbar"
-              id="showInNavbar"
-              checked={category.showInNavbar}
-              onChange={handleChange}
-              className='form-check-input'
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor='topCategory' className='cursor-pointer'>
-            Top Category:
-          </label>
-          <select
-            name="topCategory"
-            id='topCategory'
-            value={category.topCategory}
-            onChange={handleChange}
+    <CategoryFormLayout
+      formId="parent-category-form"
+      onSubmit={handleSubmit}
+      backTo="/parentcategories/view"
+      backLabel="Back to Parent Categories"
+      levelLabel="Level 2 · Parent Category"
+      title={isEditMode ? 'Edit Parent Category' : 'Add Parent Category'}
+      saveLabel={isEditMode ? 'Save Parent Category' : 'Add Parent Category'}
+      mobileSaveLabel="Save"
+      submitting={submitting}
+      onCancel={() => navigate('/parentcategories/view')}
+      detailsTitle="Parent Category Details"
+      detailsContent={
+        <>
+          <Input
+            label="Category Name"
+            type="text"
+            name="name"
+            value={category.name}
+            onChange={(e) => handleFieldChange('name', e.target.value)}
+            placeholder="e.g. Footwear, Ethnic Wear"
+            error={errors.name}
             required
-            className="form-select"
+            autoComplete="on"
+            disabled={submitting}
+          />
+
+          <Select
+            label="Top Category"
+            name="topCategory"
+            id="topCategory"
+            value={category.topCategory}
+            onChange={(e) => handleFieldChange('topCategory', e.target.value)}
+            helperText="Assign this parent group to a Level 1 Top Category"
+            error={errors.topCategory}
+            required
+            disabled={submitting}
           >
             <option value="">Select a Top Category</option>
             {topCategories.map((topCat) => (
@@ -163,31 +191,43 @@ const AddParentCategory = () => {
                 {topCat.name}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor='parentImage' className='cursor-pointer'>
-            Parent Image:
-          </label>
-          <input
-            type="file"
-            name="parentImage"
-            id='parentImage'
-            onChange={handleFileChange}
-            className="form-control"
-          />
-        </div>
-        {imageSrc && (
-          <div className="image-preview">
-            <img src={imageSrc} alt="Image Preview" className="img-thumbnail mt-2" width={`150px`} />
+          </Select>
+
+          <div className="divide-y divide-border border-t border-border pt-2">
+            <CategoryToggleSwitch
+              id="megaMenu"
+              label="Mega Menu"
+              description="Display as a featured column inside the Top Category mega menu"
+              checked={category.megaMenu}
+              onChange={(checked) => handleFieldChange('megaMenu', checked)}
+              disabled={submitting}
+            />
+            <CategoryToggleSwitch
+              id="showInNavbar"
+              label="Show in Navbar"
+              description="Include this parent category in storefront navigation dropdowns"
+              checked={category.showInNavbar}
+              onChange={(checked) => handleFieldChange('showInNavbar', checked)}
+              disabled={submitting}
+            />
           </div>
-        )}
-        <button type="submit" className="btn_fill_red text-white px-4 py-2 rounded-pill cursor-pointer fw-500">
-          {isEditMode ? 'Update Category' : 'Add Category'}
-        </button>
-      </form>
-      <ToastContainer />
-    </div>
+        </>
+      }
+      imageContent={
+        <CategoryImageUploadCard
+          title="Category Image"
+          inputId="parentImage"
+          inputName="parentImage"
+          existingImageUrl={category.imageUrl}
+          previewUrl={imagePreview}
+          hasStagedFile={Boolean(image)}
+          alt={category.name || 'Parent category preview'}
+          onFileSelect={handleFileSelect}
+          onClearStaged={handleClearStagedImage}
+          disabled={submitting}
+        />
+      }
+    />
   );
 };
 
