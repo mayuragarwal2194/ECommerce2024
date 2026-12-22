@@ -32,6 +32,6 @@ router.get('/countries/:countryCode/states/:stateCode/cities', getCitiesByState)
 router.get('/', authMiddleware, getDeliveryInfo);
 
 // Route to get delivery address by ID (this should come last to avoid conflicts)
-router.get('/:addressId', getDeliveryAddressById);
+router.get('/:addressId', authMiddleware, getDeliveryAddressById);
 
 module.exports = router;

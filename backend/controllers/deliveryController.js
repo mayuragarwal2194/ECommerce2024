@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const DeliveryInfo = require('../models/delivery');
 const { Country, State, City } = require('country-state-city');
 const User = require('../models/user');
@@ -144,12 +145,12 @@ exports.getDeliveryAddressById = async (req, res) => {
   try {
     const { addressId } = req.params; // Extract address ID from request parameters
 
-    if (!addressId) {
-      return res.status(400).json({ message: 'Address ID is required' });
+    if (!addressId || !mongoose.Types.ObjectId.isValid(addressId)) {
+      return res.status(400).json({ message: 'Invalid address ID' });
     }
 
-    // Find the delivery address by its ID
-    const deliveryAddress = await DeliveryInfo.findById(addressId);
+    // Find the delivery address by its ID and verify ownership
+    const deliveryAddress = await DeliveryInfo.findOne({ _id: addressId, user: req.user.id });
 
     if (!deliveryAddress) {
       return res.status(404).json({ message: 'Delivery address not found' });
