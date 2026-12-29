@@ -8,7 +8,10 @@ const ENTITY_ALLOWLISTS = {
   Admin: ['id', 'name', 'email', 'isSuperadmin', 'isActive', 'role', 'permissionOverrides'],
   Role: ['id', 'name', 'description', 'permissions', 'isActive'],
   Product: ['id', 'name', 'sku', 'category', 'newPrice', 'oldPrice', 'isActive'],
-  Category: ['id', 'name', 'megaMenu', 'showInNavbar', 'topCategory', 'parent'],
+  Category: ['id', 'name', 'slug', 'parent', 'level', 'status', 'isActive', 'sortOrder', 'archivedAt', 'deletedAt'],
+  NavigationMenu: ['id', 'name', 'location', 'isActive'],
+  NavigationMenuItem: ['id', 'menu', 'parent', 'label', 'linkType', 'referenceId', 'url', 'sortOrder', 'isActive'],
+  CmsPage: ['id', 'title', 'slug', 'status', 'publishedAt'],
   Coupon: ['id', 'code', 'discountType', 'discountValue', 'minimumOrderValue', 'maximumDiscountValue', 'expiresAt', 'isActive'],
   ShippingRule: ['id', 'minOrderValue', 'maxOrderValue', 'shippingCharge', 'isActive'],
   Size: ['id', 'sizeName', 'description'],
@@ -181,16 +184,28 @@ const recordTelemetryAudit = async (params) => {
 const auditAdminMutation = (action, entityType) => (req, res, next) => {
   res.on('finish', () => {
     if (res.statusCode >= 200 && res.statusCode < 300 && req.admin) {
+      const entityId =
+        res.locals?.auditEntityId ??
+        req.params?.id ??
+        req.params?._id ??
+        req.params?.itemId ??
+        req.params?.menuId ??
+        null;
+      const extraMeta =
+        res.locals?.auditMetadata && typeof res.locals.auditMetadata === 'object'
+          ? res.locals.auditMetadata
+          : {};
       recordTelemetryAudit({
         req,
         action,
         entityType,
-        entityId: req.params?.id || req.params?._id || null,
+        entityId,
         outcome: 'success',
         metadata: {
           method: req.method,
           path: req.originalUrl ? String(req.originalUrl).split('?')[0] : '',
           statusCode: res.statusCode,
+          ...extraMeta,
         },
       });
     }

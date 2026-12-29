@@ -745,7 +745,7 @@ describe('RBAC Role, Admin Management, Middleware & Permission Catalog APIs', ()
     const superBody = await superRes.json();
     assert.deepEqual(
       superBody.groups.map((g) => g.group),
-      ['products', 'categories', 'coupons', 'shipping', 'sizes', 'reviews', 'admins', 'roles', 'auditLogs']
+      ['products', 'categories', 'navigation', 'pages', 'coupons', 'shipping', 'sizes', 'reviews', 'admins', 'roles', 'auditLogs']
     );
 
     const ordRes = await fetch(`${baseUrl}/api/v1/admin/permissions`, {
@@ -755,7 +755,7 @@ describe('RBAC Role, Admin Management, Middleware & Permission Catalog APIs', ()
     const ordBody = await ordRes.json();
     assert.deepEqual(
       ordBody.groups.map((g) => g.group),
-      ['products', 'categories', 'coupons', 'shipping', 'sizes', 'reviews']
+      ['products', 'categories', 'navigation', 'pages', 'coupons', 'shipping', 'sizes', 'reviews']
     );
 
     // Catalog is not editable

@@ -87,7 +87,7 @@ const CategoryFormLayout = ({
       </div>
     </form>
 
-    <ToastContainer />
+    <ToastContainer position="bottom-right" />
   </div>
 );
 

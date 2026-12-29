@@ -32,22 +32,59 @@ const PERMISSION_GROUPS = Object.freeze([
       Object.freeze({
         key: 'categories.view',
         label: 'View Categories',
-        description: 'View top, parent, and child categories.',
+        description: 'View product categories.',
       }),
       Object.freeze({
         key: 'categories.create',
         label: 'Create Categories',
-        description: 'Create top, parent, and child categories.',
+        description: 'Create product categories.',
       }),
       Object.freeze({
         key: 'categories.update',
         label: 'Update Categories',
-        description: 'Edit top, parent, and child categories.',
+        description: 'Edit product categories.',
       }),
       Object.freeze({
         key: 'categories.delete',
         label: 'Delete Categories',
-        description: 'Delete top, parent, and child categories.',
+        description: 'Move product categories to Trash or delete unreferenced leaf categories.',
+      }),
+      Object.freeze({
+        key: 'categories.permanent_delete',
+        label: 'Permanently Delete Categories',
+        description: 'Irreversibly delete trashed categories that have zero remaining dependencies.',
+      }),
+    ]),
+  }),
+  Object.freeze({
+    group: 'navigation',
+    label: 'Navigation',
+    permissions: Object.freeze([
+      Object.freeze({
+        key: 'navigation.view',
+        label: 'View Navigation',
+        description: 'View storefront navigation menus and items.',
+      }),
+      Object.freeze({
+        key: 'navigation.manage',
+        label: 'Manage Navigation',
+        description: 'Create, update, reorder, and delete navigation menus and items.',
+      }),
+    ]),
+  }),
+  Object.freeze({
+    group: 'pages',
+    label: 'CMS Pages',
+    permissions: Object.freeze([
+      Object.freeze({
+        key: 'pages.view',
+        label: 'View Pages',
+        description: 'View CMS content pages.',
+      }),
+      Object.freeze({
+        key: 'pages.manage',
+        label: 'Manage Pages',
+        description: 'Create, edit, publish, archive, and delete CMS content pages.',
       }),
     ]),
   }),

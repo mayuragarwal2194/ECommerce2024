@@ -174,9 +174,9 @@ export const DASHBOARD_QUICK_ACTIONS = [
   {
     id: 'category-tree',
     title: 'Category Tree',
-    description: 'Manage 3-level hierarchy',
+    description: 'Manage category hierarchy',
     icon: 'dashboard-category-tree',
-    to: '/viewtopcategory',
+    to: '/categories',
     available: true,
   },
   {

@@ -108,7 +108,7 @@ const AdminLogin = () => {
               Store operations, secured by role.
             </h1>
             <p className="type-body-md text-sidebar-text-secondary leading-relaxed">
-              Manage products, three-level categories, and staff permissions from one unified
+              Manage products, nested categories, and staff permissions from one unified
               console.
             </p>
           </div>

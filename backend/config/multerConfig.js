@@ -13,12 +13,8 @@ const storage = multer.diskStorage({
       cb(null, 'uploads/variants/featured');
     } else if (file.fieldname.startsWith('variantGalleryImages')) {
       cb(null, 'uploads/variants/gallery');
-    } else if (file.fieldname === 'topImage') {
-      cb(null, 'uploads/categories/top_image');
-    } else if (file.fieldname === 'parentImage') {
-      cb(null, 'uploads/categories/parent_image');
-    } else if (file.fieldname === 'childImage') {
-      cb(null, 'uploads/categories/child_image');
+    } else if (file.fieldname === 'image') {
+      cb(null, 'uploads/categories');
     } else if (file.fieldname === 'profilePicture') {
       cb(null, 'uploads/user/profilePicture');
     } else if (file.fieldname === 'reviewImages') {

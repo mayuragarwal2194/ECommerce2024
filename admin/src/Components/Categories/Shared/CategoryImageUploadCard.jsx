@@ -46,6 +46,7 @@ const CategoryImageUploadCard = ({
   alt = 'Category preview',
   onFileSelect,
   onClearStaged,
+  onRemoveSavedImage,
   disabled = false,
 }) => {
   const fileInputRef = useRef(null);
@@ -77,6 +78,9 @@ const CategoryImageUploadCard = ({
     setValidationError('');
     setImgError(false);
     setIsSavedImageCleared(false);
+    if (onRemoveSavedImage) {
+      onRemoveSavedImage(false);
+    }
     onFileSelect(file);
   };
 
@@ -105,6 +109,9 @@ const CategoryImageUploadCard = ({
     }
     if (hasExistingImage) {
       setIsSavedImageCleared(true);
+      if (onRemoveSavedImage) {
+        onRemoveSavedImage(true);
+      }
     }
   };
 
@@ -219,11 +226,18 @@ const CategoryImageUploadCard = ({
         {!hasStagedFile && isSavedImageCleared && hasExistingImage && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-muted/60 px-3 py-2">
             <span className="type-body-sm text-text-secondary">
-              Saved image cleared from preview (backend retains it unless replaced).
+              {onRemoveSavedImage
+                ? 'Saved image will be removed when you save.'
+                : 'Saved image cleared from preview (backend retains it unless replaced).'}
             </span>
             <button
               type="button"
-              onClick={() => setIsSavedImageCleared(false)}
+              onClick={() => {
+                setIsSavedImageCleared(false);
+                if (onRemoveSavedImage) {
+                  onRemoveSavedImage(false);
+                }
+              }}
               disabled={disabled}
               className="type-label-md text-primary hover:underline cursor-pointer disabled:opacity-50"
             >

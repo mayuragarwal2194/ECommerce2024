@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ItemNew from '../../Components/ItemNew/ItemNew';
 import Filter from '../../Components/Filter/Filter';
-import { getAllProducts, getProductsByTopCategory } from '../../services/api';
+import { getAllProducts, fetchProductsByCategory } from '../../services/api';
 import AppliedFilters from '../../Components/Filter/AppliedFilters/AppliedFilters';
 
 const Shop = () => {
@@ -9,9 +9,7 @@ const Shop = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filters, setFilters] = useState({
-    topCategories: [],
-    parentCategories: [],
-    childCategories: [],
+    categories: [],
     sizes: [],
     colors: [],
     priceRange: { min: 0, max: 30000 },
@@ -19,16 +17,27 @@ const Shop = () => {
   });
 
   useEffect(() => {
+    let cancelled = false;
     const fetchProducts = async () => {
       try {
         setLoading(true);
+        setError(null);
         let allProducts = [];
 
-        if (filters.topCategories.length > 0) {
+        if (filters.categories.length > 0) {
           const filteredProducts = await Promise.all(
-            filters.topCategories.map((id) => getProductsByTopCategory(id))
+            filters.categories.map(async (id) => {
+              const unified = await fetchProductsByCategory(id);
+              return unified && Array.isArray(unified.products) ? unified.products : [];
+            })
           );
-          allProducts = filteredProducts.flat();
+          const uniqueMap = new Map();
+          filteredProducts.flat().forEach((prod) => {
+            if (prod?._id && !uniqueMap.has(prod._id)) {
+              uniqueMap.set(prod._id, prod);
+            }
+          });
+          allProducts = Array.from(uniqueMap.values());
         } else {
           allProducts = await getAllProducts();
         }
@@ -55,10 +64,14 @@ const Shop = () => {
             );
 
           // Price filter
+          const variants = Array.isArray(product.variants) ? product.variants : [];
           const priceMatch =
-            product.variants.some(
-              (variant) => variant.newPrice >= min && variant.newPrice <= max
-            );
+            variants.length > 0
+              ? variants.some(
+                  (variant) => variant.newPrice >= min && variant.newPrice <= max
+                )
+              : Number(product.newPrice ?? 0) >= min &&
+                Number(product.newPrice ?? 0) <= max;
 
           return sizeMatch && colorMatch && priceMatch;
         });
@@ -85,16 +98,25 @@ const Shop = () => {
           });
         }
 
-        setProducts(allProducts);
+        if (!cancelled) {
+          setProducts(allProducts);
+        }
       } catch (err) {
-        setError('Failed to fetch products. Please try again later.');
+        if (!cancelled) {
+          setError('Failed to fetch products. Please try again later.');
+        }
         console.error('Error fetching products:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchProducts();
+    return () => {
+      cancelled = true;
+    };
   }, [filters]);
 
   const handleApplyFilter = (selectedFilters) => {
@@ -103,7 +125,9 @@ const Shop = () => {
 
   const handleRemoveFilter = (key) => {
     setFilters((prevFilters) => {
-      const [filterType, filterValue] = key.split('-');
+      const dashIdx = key.indexOf('-');
+      const filterType = dashIdx === -1 ? key : key.slice(0, dashIdx);
+      const filterValue = dashIdx === -1 ? '' : key.slice(dashIdx + 1);
       if (filterType === 'priceRange') {
         return { ...prevFilters, priceRange: { min: 0, max: 30000 } };
       }
@@ -146,8 +170,8 @@ const Shop = () => {
                     id={item._id}
                     image={item.featuredImage}
                     itemName={item.itemName}
-                    newPrice={displayVariant.newPrice}
-                    oldPrice={displayVariant.oldPrice}
+                    newPrice={displayVariant?.newPrice ?? item.newPrice}
+                    oldPrice={displayVariant?.oldPrice ?? item.oldPrice}
                     tag={item.tag}
                   />
                 );

@@ -9,12 +9,10 @@ const Admin = require('../models/admin');
 const Role = require('../models/role');
 const AuditLog = require('../models/auditLog');
 const Product = require('../models/product');
-const TopCategory = require('../models/topCategory');
+const Category = require('../models/category');
 const Coupon = require('../models/coupon');
 const ShippingRule = require('../models/shippingRule');
 const Size = require('../models/size');
-const ChildCategory = require('../models/childCategory');
-const ParentCategory = require('../models/parentCategory');
 const { PERMISSION_KEYS } = require('../config/permissions');
 const {
   sanitizeAuditSnapshot,
@@ -25,7 +23,7 @@ const adminAuthRoutes = require('../routes/adminAuthRoutes');
 const { roleRouter, accountRouter } = require('../routes/adminRbacRoutes');
 const adminAuditLogRoutes = require('../routes/adminAuditLogRoutes');
 const productRoutes = require('../routes/productRoutes');
-const topCategoryRoutes = require('../routes/topCategoryRoutes');
+const categoryRoutes = require('../routes/categoryRoutes');
 const couponRoutes = require('../routes/couponRoutes');
 const shippingRoutes = require('../routes/shippingRoutes');
 const sizeRoutes = require('../routes/sizeRoutes');
@@ -224,7 +222,7 @@ describe('Admin Audit Logs (Model, Privacy, RBAC, Query & Lifecycle Integration)
     app.use('/api/v1/admin/accounts', accountRouter);
     app.use('/api/v1/admin/audit-logs', adminAuditLogRoutes);
     app.use('/products', productRoutes);
-    app.use('/api/v1/topcategories', topCategoryRoutes);
+    app.use('/api/v1/categories', categoryRoutes);
     app.use('/api/v1/coupon', couponRoutes);
     app.use('/api/v1/shipping', shippingRoutes);
     app.use('/api/v1/size', sizeRoutes);
@@ -544,7 +542,7 @@ describe('Admin Audit Logs (Model, Privacy, RBAC, Query & Lifecycle Integration)
     assert.equal(res.status, 403);
   });
 
-  it('records telemetry audit events for Product, Top Category, Coupon, Shipping Rule, and Size mutations', async () => {
+  it('records telemetry audit events for Product, Category, Coupon, Shipping Rule, and Size mutations', async () => {
     const superId = new mongoose.Types.ObjectId();
     const superDoc = {
       _id: superId,
@@ -560,9 +558,10 @@ describe('Admin Audit Logs (Model, Privacy, RBAC, Query & Lifecycle Integration)
 
     const origProductFindById = Product.findById;
     const origProductDelete = Product.findByIdAndDelete;
-    const origChildUpdateMany = ChildCategory.updateMany;
-    const origParentUpdateMany = ParentCategory.updateMany;
-    const origTopDelete = TopCategory.findOneAndDelete;
+    const origCategoryFindById = Category.findById;
+    const origCategoryExists = Category.exists;
+    const origProductExists = Product.exists;
+    const origCategoryDelete = Category.findByIdAndDelete;
     const origCouponDelete = Coupon.findByIdAndDelete;
     const origShippingDelete = ShippingRule.findByIdAndDelete;
     const origSizeFindOne = Size.findOne;
@@ -583,9 +582,10 @@ describe('Admin Audit Logs (Model, Privacy, RBAC, Query & Lifecycle Integration)
         galleryImages: [],
         variants: [],
       });
-      ChildCategory.updateMany = async () => ({ modifiedCount: 0 });
-      ParentCategory.updateMany = async () => ({ modifiedCount: 0 });
-      TopCategory.findOneAndDelete = async () => ({ _id: targetId, topImage: null });
+      Category.findById = () => ({ lean: async () => ({ _id: targetId, name: 'Audit Category', status: 'trashed', image: '' }) });
+      Category.exists = async () => null;
+      Product.exists = async () => null;
+      Category.findByIdAndDelete = async () => ({ _id: targetId, image: '' });
       Coupon.findByIdAndDelete = async () => ({ _id: targetId });
       ShippingRule.findByIdAndDelete = async () => ({ _id: targetId });
       Size.findOne = async () => null;
@@ -595,7 +595,7 @@ describe('Admin Audit Logs (Model, Privacy, RBAC, Query & Lifecycle Integration)
 
       const calls = [
         ['DELETE', `/products/${targetId}`, 'product.deleted', 'Product', targetId],
-        ['DELETE', `/api/v1/topcategories/${targetId}`, 'top_category.deleted', 'Category', targetId],
+        ['DELETE', `/api/v1/categories/${targetId}`, 'category.deleted', 'Category', targetId, { confirmName: 'Audit Category' }],
         ['DELETE', `/api/v1/coupon/${targetId}`, 'coupon.deleted', 'Coupon', targetId],
         ['DELETE', `/api/v1/shipping/${targetId}`, 'shipping_rule.deleted', 'ShippingRule', targetId],
         ['POST', '/api/v1/size', 'size.created', 'Size', null, { sizeName: 'M', description: 'Medium' }],
@@ -627,9 +627,10 @@ describe('Admin Audit Logs (Model, Privacy, RBAC, Query & Lifecycle Integration)
     } finally {
       Product.findById = origProductFindById;
       Product.findByIdAndDelete = origProductDelete;
-      ChildCategory.updateMany = origChildUpdateMany;
-      ParentCategory.updateMany = origParentUpdateMany;
-      TopCategory.findOneAndDelete = origTopDelete;
+      Category.findById = origCategoryFindById;
+      Category.exists = origCategoryExists;
+      Product.exists = origProductExists;
+      Category.findByIdAndDelete = origCategoryDelete;
       Coupon.findByIdAndDelete = origCouponDelete;
       ShippingRule.findByIdAndDelete = origShippingDelete;
       Size.findOne = origSizeFindOne;

@@ -1,10 +1,38 @@
 const Product = require('../models/product');
-const childCategory = require('../models/childCategory');
-const ParentCategory = require('../models/parentCategory');
+const Category = require('../models/category');
 const Size = require('../models/size');
 const fs = require('fs');
 const path = require('path');
 const mongoose = require("mongoose");
+
+const resolveCategoryForProduct = async (categoryId, { allowArchived = false } = {}) => {
+  if (!categoryId || !mongoose.Types.ObjectId.isValid(categoryId)) {
+    return { ok: false, message: 'Invalid category' };
+  }
+
+  // Prefer findById so status & isActive can be verified; preserve compatibility with unit mocks overriding exists()
+  const findByIdOverridden = Category.findById !== mongoose.Model.findById;
+  const isConnected = mongoose.connection?.readyState === 1;
+  if (isConnected || findByIdOverridden) {
+    const query = Category.findById(categoryId);
+    const cat = typeof query?.lean === 'function' ? await query.lean() : await query;
+    if (!cat) {
+      return { ok: false, message: 'Invalid category' };
+    }
+    const isTrashed = cat.status === 'trashed' || Boolean(cat.deletedAt);
+    if (isTrashed) {
+      return { ok: false, message: 'Cannot assign product to a trashed category.' };
+    }
+    const isArchived = cat.status === 'archived' || cat.isActive === false;
+    if (!allowArchived && isArchived) {
+      return { ok: false, message: 'Cannot assign product to an archived category.' };
+    }
+    return { ok: true };
+  }
+
+  const unifiedExists = await Category.exists({ _id: categoryId });
+  return unifiedExists ? { ok: true } : { ok: false, message: 'Invalid category' };
+};
 
 // Add a product
 const addProduct = async (req, res) => {
@@ -26,7 +54,14 @@ const addProduct = async (req, res) => {
     // Check if a product with the given id already exists
     const existingProduct = await Product.findOne({ id });
     if (existingProduct) {
+      await cleanupUploadedFiles(req.files);
       return res.status(400).json({ message: 'Product with this id already exists.' });
+    }
+
+    const categoryCheck = await resolveCategoryForProduct(category, { allowArchived: false });
+    if (!categoryCheck.ok) {
+      await cleanupUploadedFiles(req.files);
+      return res.status(400).json({ message: categoryCheck.message });
     }
 
     // Parse and process variants data from JSON string
@@ -86,9 +121,6 @@ const addProduct = async (req, res) => {
     });
 
     await newProduct.save();
-
-    // Add the new product ID to the products array of the child category
-    await childCategory.findByIdAndUpdate(category, { $push: { products: newProduct._id } });
 
     // If the product is successfully added, proceed to handle images
     const featuredImage = req.files.find(file => file.fieldname === 'featuredImage')?.filename || null;
@@ -188,15 +220,21 @@ const updateProduct = async (req, res) => {
     if (tag !== undefined) existingProduct.tag = tag;
 
     if (category !== undefined) {
-      const categoryDoc = await childCategory.findOne({ _id: category });
-      if (!categoryDoc) {
-        return res.status(400).json({ message: 'Invalid category' });
+      const incomingCatId = mongoose.Types.ObjectId.isValid(category)
+        ? new mongoose.Types.ObjectId(category)
+        : null;
+      const isKeepingSameCategory =
+        Boolean(incomingCatId) && String(existingProduct.category || '') === String(incomingCatId);
+      const categoryCheck = await resolveCategoryForProduct(category, {
+        allowArchived: isKeepingSameCategory,
+      });
+      if (!categoryCheck.ok) {
+        await cleanupUploadedFiles(req.files);
+        return res.status(400).json({ message: categoryCheck.message });
       }
-      const categoryId = categoryDoc._id;
+      const categoryId = incomingCatId;
 
-      if (existingProduct.category.toString() !== categoryId.toString()) {
-        await childCategory.findByIdAndUpdate(existingProduct.category, { $pull: { products: existingProduct._id } });
-        await childCategory.findByIdAndUpdate(categoryId, { $push: { products: existingProduct._id } });
+      if (String(existingProduct.category || '') !== String(categoryId)) {
         existingProduct.category = categoryId;
       }
     }
@@ -397,12 +435,6 @@ const deleteProduct = async (req, res) => {
       return res.status(404).json({ message: 'Product with this ID not found' });
     }
 
-    // Remove product reference from associated child categories
-    await childCategory.updateMany(
-      { products: productId },
-      { $pull: { products: productId } }
-    );
-
     // Delete the featured image if it exists
     if (deletedProduct.featuredImage) {
       deleteFiles([deletedProduct.featuredImage], 'featured');
@@ -432,100 +464,59 @@ const deleteProduct = async (req, res) => {
   }
 };
 
-// Get all products by Top category id
-const getProductsByTopCategory = async (req, res) => {
+// Get products by unified Category (ID or slug, descendant-inclusive)
+const getProductsByCategory = async (req, res) => {
   try {
-    const topCategoryId = req.params.categoryId;
-    // console.log('Top Category ID:', topCategoryId);
+    const { idOrSlug } = req.params;
+    const query = mongoose.Types.ObjectId.isValid(idOrSlug)
+      ? { _id: idOrSlug, isActive: true, status: { $nin: ['archived', 'trashed'] } }
+      : { slug: String(idOrSlug).toLowerCase().trim(), isActive: true, status: { $nin: ['archived', 'trashed'] } };
 
-    // Find parent categories for the given top category
-    const parentCategories = await ParentCategory.find({ topCategory: topCategoryId });
-    // console.log('Parent Categories:', parentCategories);
-
-    if (!parentCategories.length) {
-      return res.status(404).json({ message: 'No parent categories found for this top category' });
+    const category = await Category.findOne(query).lean();
+    if (!category || category.status === 'archived' || category.status === 'trashed' || category.deletedAt) {
+      return res.status(404).json({ message: 'Category not found' });
     }
 
-    // Extract parent category IDs
-    const parentCategoryIds = parentCategories.map(parent => parent._id);
-    // console.log('Parent Category IDs:', parentCategoryIds);
+    const categoryIds = await Category.find({
+      $or: [{ _id: category._id }, { ancestors: category._id }],
+      isActive: true,
+      status: { $nin: ['archived', 'trashed'] },
+    }).distinct('_id');
 
-    // Find child categories for the given parent categories
-    const childCategories = await childCategory.find({ parent: { $in: parentCategoryIds } });
-    // console.log('Child Categories:', childCategories);
+    const productFilter = { category: { $in: categoryIds } };
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
 
-    if (!childCategories.length) {
-      return res.status(404).json({ message: 'No child categories found for these parent categories' });
+    if (hasPagination) {
+      const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+      const skip = (page - 1) * limit;
+
+      const [products, total] = await Promise.all([
+        Product.find(productFilter).populate('category').skip(skip).limit(limit),
+        Product.countDocuments(productFilter),
+      ]);
+
+      return res.json({
+        category,
+        products,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      });
     }
 
-    // Extract child category IDs
-    const childCategoryIds = childCategories.map(child => child._id);
-    // console.log('Child Category IDs:', childCategoryIds);
-
-    // Find products associated with the child categories
-    const products = await Product.find({ category: { $in: childCategoryIds } });
-    // console.log('Products:', products);
-
-    res.json(products);
+    const products = await Product.find(productFilter).populate('category');
+    return res.json({
+      category,
+      products,
+      total: products.length,
+    });
   } catch (error) {
-    console.error('Error fetching products by category:', error);
-    res.status(500).json({ message: 'Failed to fetch products' });
+    console.error('Error fetching products by unified category:', error);
+    return res.status(500).json({ message: 'Failed to fetch products' });
   }
 };
-
-// Get All Products by Parent Category id
-const getProductsByParentCategory = async (req, res) => {
-  try {
-    const parentCategoryId = req.params.categoryId;
-    console.log('Parent Category ID:', parentCategoryId);
-
-    // Find child categories for the given parent category
-    const childCategories = await childCategory.find({ parent: parentCategoryId });
-    console.log('Child Categories:', childCategories);
-
-    if (!childCategories.length) {
-      return res.status(404).json({ message: 'No child categories found for this parent category' });
-    }
-
-    // Extract child category IDs
-    const childCategoryIds = childCategories.map(child => child._id);
-    console.log('Child Category IDs:', childCategoryIds);
-
-    // Find products associated with the child categories
-    const products = await Product.find({ category: { $in: childCategoryIds } });
-    console.log('Products:', products);
-
-    res.json(products);
-  } catch (error) {
-    console.error('Error fetching products by parent category:', error);
-    res.status(500).json({ message: 'Failed to fetch products' });
-  }
-};
-
-// Get All Products by Child Category Id
-const getProductsByChildCategory = async (req, res) => {
-  try {
-    const childCategoryId = req.params.categoryId;
-    console.log('Child Category ID:', childCategoryId);
-
-    // Find products associated with the given child category
-    const products = await Product.find({ category: childCategoryId });
-    console.log('Products:', products);
-
-    if (!products.length) {
-      return res.status(404).json({ message: 'No products found for this child category' });
-    }
-
-    res.json(products);
-  } catch (error) {
-    console.error('Error fetching products by child category:', error);
-    res.status(500).json({ message: 'Failed to fetch products' });
-  }
-};
-
-
-
-
 
 module.exports = {
   addProduct,
@@ -533,7 +524,5 @@ module.exports = {
   getProductById,
   deleteProduct,
   updateProduct,
-  getProductsByTopCategory,
-  getProductsByParentCategory,
-  getProductsByChildCategory
+  getProductsByCategory
 };

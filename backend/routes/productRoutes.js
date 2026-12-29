@@ -6,9 +6,7 @@ const {
   getProductById, 
   deleteProduct, 
   updateProduct,
-  getProductsByTopCategory,
-  getProductsByParentCategory,
-  getProductsByChildCategory
+  getProductsByCategory
 } = require('../controllers/productController');
 const { uploadMiddleware,handleMulterError } = require('../config/multerConfig');
 const { adminAuthMiddleware, requirePermission } = require('../middleware/adminAuthMiddleware');
@@ -21,8 +19,6 @@ router.delete('/:id', adminAuthMiddleware, requirePermission('products.delete'),
 router.put('/:_id', adminAuthMiddleware, requirePermission('products.update'), auditAdminMutation('product.updated', 'Product'), uploadMiddleware, handleMulterError, updateProduct);
 
 // New route to get products by category
-router.get('/category/:categoryId', getProductsByTopCategory);
-router.get('/parentcat/:categoryId', getProductsByParentCategory);
-router.get('/childcat/:categoryId', getProductsByChildCategory);
+router.get('/by-category/:idOrSlug', getProductsByCategory);
 
 module.exports = router;

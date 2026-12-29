@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, useNavigate, useOutlet, useParams } from 'react-router-dom';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { adminFetch, API_URL, getAvailableSizes, getChildCategories } from '../../Services/api';
+import { adminFetch, API_URL, getAvailableSizes, getCategories } from '../../Services/api';
 import {
   Badge,
   Button,
@@ -60,6 +60,7 @@ const ProductForm = () => {
   const [newPrice, setNewPrice] = useState('');
   const [oldPrice, setOldPrice] = useState('');
   const [category, setCategory] = useState('');
+  const [savedCategoryDoc, setSavedCategoryDoc] = useState(null);
   const [isPopular, setIsPopular] = useState(false);
   const [shortDescription, setShortDescription] = useState('');
   const [fullDescription, setFullDescription] = useState('');
@@ -83,7 +84,7 @@ const ProductForm = () => {
   ]);
 
   // Additional Data & UI States
-  const [childCategories, setChildCategories] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [availableSizes, setAvailableSizes] = useState([]);
   const [loadingProduct, setLoadingProduct] = useState(Boolean(_id));
   const [loadError, setLoadError] = useState('');
@@ -130,22 +131,56 @@ const ProductForm = () => {
   }, []);
 
   useEffect(() => {
-    const fetchChildCategories = async () => {
+    const fetchCategories = async () => {
       try {
-        const data = await getChildCategories();
-        setChildCategories(Array.isArray(data) ? data : []);
+        const data = await getCategories();
+        const list = Array.isArray(data) ? data : [];
+        const byId = new Map(list.map((c) => [String(c._id), c]));
+        const byParent = new Map();
+        list.forEach((c) => {
+          const pKey = c.parent ? String(c.parent) : 'root';
+          if (!byParent.has(pKey)) byParent.set(pKey, []);
+          byParent.get(pKey).push(c);
+        });
+
+        const ordered = [];
+        const visited = new Set();
+        const visit = (node, trail) => {
+          const idStr = String(node._id);
+          if (visited.has(idStr)) return;
+          visited.add(idStr);
+          const nextTrail = [...trail, node.name];
+          ordered.push({ ...node, displayPath: nextTrail.join(' › ') });
+          (byParent.get(idStr) || [])
+            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.name || '').localeCompare(b.name || ''))
+            .forEach((child) => visit(child, nextTrail));
+        };
+
+        (byParent.get('root') || [])
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.name || '').localeCompare(b.name || ''))
+          .forEach((root) => visit(root, []));
+
+        list.forEach((c) => {
+          if (!visited.has(String(c._id))) {
+            const ancestorNames = (c.ancestors || []).map((aid) => byId.get(String(aid))?.name).filter(Boolean);
+            visit(c, ancestorNames);
+          }
+        });
+
+        setCategories(ordered);
       } catch (error) {
-        console.error('Error fetching child categories:', error);
-        toast.error('Error fetching child categories');
+        console.error('Error fetching categories:', error);
+        toast.error('Error fetching categories');
       }
     };
-    fetchChildCategories();
+    fetchCategories();
   }, []);
 
   useEffect(() => {
     if (!_id) {
       setIsEditMode(false);
       setLoadingProduct(false);
+      setSavedCategoryDoc(null);
       setUpdatedAt('');
       setSavedFeaturedImageUrl(null);
       setSavedGalleryPreviews([]);
@@ -169,6 +204,9 @@ const ProductForm = () => {
         setNewPrice(product.newPrice ?? '');
         setOldPrice(product.oldPrice ?? '');
         setCategory(product.category?._id || product.category || '');
+        setSavedCategoryDoc(
+          product.category && typeof product.category === 'object' ? product.category : null
+        );
         setIsPopular(Boolean(product.isPopular));
         setShortDescription(product.shortDescription ?? '');
         setFullDescription(product.fullDescription ?? '');
@@ -1018,11 +1056,26 @@ const ProductForm = () => {
                 required
               >
                 <option value="">Select Category</option>
-                {childCategories.map((child) => (
-                  <option key={child._id} value={child._id}>
-                    {`${child?.name ?? 'Unknown Child'} (${child?.parent?.name ?? 'Unknown Parent'}-${child?.parent?.topCategory?.name?.toUpperCase() ?? 'UNKNOWN TOPCATEGORY'})`}
-                  </option>
-                ))}
+                {savedCategoryDoc &&
+                  category &&
+                  !categories.some((c) => String(c._id) === String(category)) && (
+                    <option value={category}>
+                      {savedCategoryDoc.name || category} (Trashed — hidden on storefront)
+                    </option>
+                  )}
+                {categories.map((cat) => {
+                  const isArchived = cat.status === 'archived' || cat.isActive === false;
+                  const isCurrentSelection = String(cat._id) === String(category);
+                  return (
+                    <option
+                      key={cat._id}
+                      value={cat._id}
+                      disabled={isArchived && !isCurrentSelection}
+                    >
+                      {(cat.displayPath || cat.name) + (isArchived ? ' (Archived)' : '')}
+                    </option>
+                  );
+                })}
               </Select>
 
               <Select

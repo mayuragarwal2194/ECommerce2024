@@ -7,19 +7,9 @@ import StitchIcon from '../../assets/icons/StitchIcon';
 
 const CATEGORY_SUB_ITEMS = [
   {
-    to: '/viewtopcategory',
-    matchPrefixes: ['/viewtopcategory', '/addtopcategory'],
-    label: 'Top Categories',
-  },
-  {
-    to: '/parentcategories/view',
-    matchPrefixes: ['/parentcategories/view', '/parentcategories/add'],
-    label: 'Parent Categories',
-  },
-  {
-    to: '/childcategories/view',
-    matchPrefixes: ['/childcategories/view', '/childcategories/add'],
-    label: 'Child Categories',
+    to: '/categories',
+    matchPrefixes: ['/categories'],
+    label: 'All Categories',
   },
 ];
 
@@ -142,6 +132,9 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
     'categories.update',
     'categories.delete',
   ]);
+  const canAccessNavigation = hasAnyPermission(['navigation.view', 'navigation.manage']);
+  const canAccessPages = hasAnyPermission(['pages.view', 'pages.manage']);
+  const canAccessArchive = hasAnyPermission(['categories.view']);
   const canAccessRoles = hasAnyPermission(['roles.view', 'roles.create', 'roles.manage']);
   const canAccessStaff = hasAnyPermission(['admins.view', 'admins.create', 'admins.manage']);
   const canAccessAuditLogs = hasPermission('auditLogs.view');
@@ -236,6 +229,9 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
 
   const isDashboardActive = pathname === '/';
   const isProductsActive = matchesPrefixes(pathname, ['/viewproduct', '/addproduct', '/edit']);
+  const isNavigationActive = matchesPrefixes(pathname, ['/navigation']);
+  const isPagesActive = matchesPrefixes(pathname, ['/pages']);
+  const isArchiveActive = matchesPrefixes(pathname, ['/archive']);
   const isAnyCategoryActive = CATEGORY_SUB_ITEMS.some((item) =>
     matchesPrefixes(pathname, item.matchPrefixes)
   );
@@ -489,6 +485,93 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
             ))}
 
             {/* Unavailable Stitch Sections (Disabled Preview) */}
+            {canAccessNavigation && (
+              <Link
+                to="/navigation"
+                onClick={handleNavClick}
+                title={collapsed ? 'Navigation' : undefined}
+                aria-label={collapsed ? 'Navigation' : undefined}
+                aria-current={isNavigationActive ? 'page' : undefined}
+                className={`relative flex items-center rounded-md py-2 type-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-accent ${
+                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } ${
+                  isNavigationActive
+                    ? 'bg-sidebar-active font-semibold text-sidebar-text'
+                    : 'text-sidebar-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text'
+                }`}
+              >
+                {isNavigationActive && (
+                  <span
+                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-sidebar-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <StitchIcon
+                  name="account-tree"
+                  className={`h-[18px] w-[18px] ${isNavigationActive ? 'text-sidebar-accent' : ''}`}
+                />
+                {!collapsed && <span className="truncate">Navigation</span>}
+              </Link>
+            )}
+
+            {canAccessPages && (
+              <Link
+                to="/pages"
+                onClick={handleNavClick}
+                title={collapsed ? 'CMS Pages' : undefined}
+                aria-label={collapsed ? 'CMS Pages' : undefined}
+                aria-current={isPagesActive ? 'page' : undefined}
+                className={`relative flex items-center rounded-md py-2 type-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-accent ${
+                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } ${
+                  isPagesActive
+                    ? 'bg-sidebar-active font-semibold text-sidebar-text'
+                    : 'text-sidebar-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text'
+                }`}
+              >
+                {isPagesActive && (
+                  <span
+                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-sidebar-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <StitchIcon
+                  name="inventory-2"
+                  className={`h-[18px] w-[18px] ${isPagesActive ? 'text-sidebar-accent' : ''}`}
+                />
+                {!collapsed && <span className="truncate">CMS Pages</span>}
+              </Link>
+            )}
+
+            {canAccessArchive && (
+              <Link
+                to="/archive"
+                onClick={handleNavClick}
+                title={collapsed ? 'Archive Center' : undefined}
+                aria-label={collapsed ? 'Archive Center' : undefined}
+                aria-current={isArchiveActive ? 'page' : undefined}
+                className={`relative flex items-center rounded-md py-2 type-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-accent ${
+                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } ${
+                  isArchiveActive
+                    ? 'bg-sidebar-active font-semibold text-sidebar-text'
+                    : 'text-sidebar-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text'
+                }`}
+              >
+                {isArchiveActive && (
+                  <span
+                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-sidebar-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <StitchIcon
+                  name="warehouse"
+                  className={`h-[18px] w-[18px] ${isArchiveActive ? 'text-sidebar-accent' : ''}`}
+                />
+                {!collapsed && <span className="truncate">Archive Center</span>}
+              </Link>
+            )}
+
             {UNAVAILABLE_NAV_ITEMS.map((item) => (
               <div
                 key={item.label}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  fetchTopCategories,
+  fetchCategories,
   getAllSizes,
   getAllProducts,
 } from '../../services/api';
@@ -11,26 +11,76 @@ import PriceFilter from './PriceFilter/PriceFilter'; // Import the PriceFilter
 import './Filter.css';
 import SortBy from './SortBy/SortBy';
 
+const orderCategoriesHierarchically = (list = []) => {
+  const byParent = new Map();
+  list.forEach((cat) => {
+    const pKey = cat.parent ? String(cat.parent) : 'root';
+    if (!byParent.has(pKey)) byParent.set(pKey, []);
+    byParent.get(pKey).push(cat);
+  });
+
+  const sortSiblings = (items) =>
+    [...items].sort(
+      (a, b) =>
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+        (a.name || '').localeCompare(b.name || '')
+    );
+
+  const ordered = [];
+  const visited = new Set();
+
+  const visit = (node, depth) => {
+    const id = String(node._id);
+    if (visited.has(id)) return;
+    visited.add(id);
+    ordered.push({ ...node, depth });
+    sortSiblings(byParent.get(id) || []).forEach((child) => visit(child, depth + 1));
+  };
+
+  sortSiblings(byParent.get('root') || []).forEach((root) => visit(root, 0));
+
+  // Include active categories whose parent is inactive or missing as fallback roots
+  sortSiblings(list).forEach((cat) => {
+    if (!visited.has(String(cat._id))) {
+      visit(cat, 0);
+    }
+  });
+
+  return ordered;
+};
+
 const Filter = ({ filters, onApplyFilter }) => {
-  const [topCategories, setTopCategories] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [sizes, setSizes] = useState([]);
   const [colors, setColors] = useState([]);
   const [selectedFilters, setSelectedFilters] = useState({
     ...filters,
     priceRange: filters.priceRange || { min: 0, max: 30000 }, // Default price range
   });
-  const [selectedSort, setSelectedSort] = useState('');
+  const [selectedSort, setSelectedSort] = useState(filters.sortBy || '');
+
+  useEffect(() => {
+    setSelectedFilters({
+      ...filters,
+      priceRange: filters.priceRange || { min: 0, max: 30000 },
+    });
+    setSelectedSort(filters.sortBy || '');
+  }, [filters]);
 
   useEffect(() => {
     const fetchFilters = async () => {
       try {
-        const [top, allSizes, products] = await Promise.all([
-          fetchTopCategories(),
+        const [unified, allSizes, products] = await Promise.all([
+          fetchCategories({ activeOnly: true }),
           getAllSizes(),
           getAllProducts(),
         ]);
 
-        setTopCategories(top);
+        if (Array.isArray(unified) && unified.length > 0) {
+          setCategories(orderCategoriesHierarchically(unified));
+        } else {
+          setCategories([]);
+        }
         setSizes(allSizes);
 
         // Extract unique colors
@@ -90,8 +140,8 @@ const Filter = ({ filters, onApplyFilter }) => {
     <div className="filter-component">
       <SortBy selectedSort={filters.sortBy} onSortChange={handleSortChange} />
       <TopCategoryFilter
-        categories={topCategories}
-        selectedFilters={selectedFilters.topCategories}
+        categories={categories}
+        selectedFilters={selectedFilters.categories || []}
         onCheckboxChange={handleCheckboxChange}
       />
       <SizeFilter

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { adminFetch, API_URL } from '../../Services/api';
+import { adminFetch, API_URL, getCategories } from '../../Services/api';
 import { useAdminAuth } from '../../Context/AdminAuthContext';
 import StitchIcon from '../../assets/icons/StitchIcon';
 import ProductTable from '../ProductTable/ProductTable';
@@ -52,12 +52,27 @@ const normalizeStockStatus = (rawStatus, stockCount) => {
   return 'Out of Stock';
 };
 
-const normalizeRealProduct = (prod, parentCategoryMap) => {
+const normalizeRealProduct = (prod, categoryById = {}) => {
   const variants = Array.isArray(prod.variants) ? prod.variants : [];
   const stock = computeVariantStock(variants);
-  const childName = prod.category?.name || 'Uncategorized';
-  const parentName = prod.category?.parent ? parentCategoryMap[prod.category.parent] : '';
-  const categoryLabel = parentName ? `${parentName} › ${childName}` : childName;
+  const catId = prod.category?._id || prod.category;
+  const unifiedCat = catId ? categoryById[String(catId)] : null;
+  const childName = prod.category?.name || unifiedCat?.name || 'Uncategorized';
+  const catStatus = prod.category?.status || unifiedCat?.status;
+  const statusSuffix =
+    catStatus === 'trashed' || prod.category?.deletedAt
+      ? ' (Trashed)'
+      : catStatus === 'archived' || prod.category?.isActive === false || unifiedCat?.isActive === false
+        ? ' (Archived)'
+        : '';
+  const ancestorNames = (unifiedCat?.ancestors || [])
+    .map((aid) => categoryById[String(aid)]?.name)
+    .filter(Boolean);
+  const categoryLabel =
+    (ancestorNames.length > 0
+      ? [...ancestorNames, childName].join(' › ')
+      : childName) + statusSuffix;
+  const rootOrParentLabel = ancestorNames[0] || childName;
   const primarySku = variants[0]?.sku || '';
   const searchableSkus = variants.map((v) => v?.sku).filter(Boolean);
 
@@ -70,8 +85,8 @@ const normalizeRealProduct = (prod, parentCategoryMap) => {
     name: prod.itemName || 'Untitled Product',
     image: prod.featuredImage ? `${API_URL}/uploads/featured/${prod.featuredImage}` : null,
     category: categoryLabel,
-    filterCategory: parentName || childName,
-    mobileCategory: parentName || childName,
+    filterCategory: rootOrParentLabel,
+    mobileCategory: rootOrParentLabel,
     price: Number(prod.newPrice) || 0,
     originalPrice: prod.oldPrice ? Number(prod.oldPrice) : null,
     variantCount: variants.length,
@@ -102,7 +117,7 @@ const buildPageItems = (currentPage, totalPages) => {
   return pages;
 };
 
-const ViewProducts = ({ products = [], fetchProducts, parentCategories = [] }) => {
+const ViewProducts = ({ products = [], fetchProducts }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { hasPermission } = useAdminAuth();
@@ -118,6 +133,13 @@ const ViewProducts = ({ products = [], fetchProducts, parentCategories = [] }) =
   const [viewProduct, setViewProduct] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [unifiedCategories, setUnifiedCategories] = useState([]);
+
+  useEffect(() => {
+    getCategories()
+      .then((data) => setUnifiedCategories(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (location.state?.message) {
@@ -143,15 +165,15 @@ const ViewProducts = ({ products = [], fetchProducts, parentCategories = [] }) =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const parentCategoryMap = useMemo(() => {
+  const categoryById = useMemo(() => {
     const map = {};
-    parentCategories.forEach((cat) => {
-      if (cat?._id && cat?.name) {
-        map[cat._id] = cat.name;
+    unifiedCategories.forEach((cat) => {
+      if (cat?._id) {
+        map[String(cat._id)] = cat;
       }
     });
     return map;
-  }, [parentCategories]);
+  }, [unifiedCategories]);
 
   const usingDemoData = USE_DEMO_FALLBACK && !loading && !error && products.length === 0;
 
@@ -163,8 +185,8 @@ const ViewProducts = ({ products = [], fetchProducts, parentCategories = [] }) =
         searchableSkus: [item.sku, item.id].filter(Boolean),
       }));
     }
-    return products.map((prod) => normalizeRealProduct(prod, parentCategoryMap));
-  }, [usingDemoData, products, parentCategoryMap]);
+    return products.map((prod) => normalizeRealProduct(prod, categoryById));
+  }, [usingDemoData, products, categoryById]);
 
   const categoryOptions = useMemo(() => {
     const unique = new Set();

@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { API_URL } from '../../../Services/api';
 import StitchIcon from '../../../assets/icons/StitchIcon';
-import { Badge } from '../../UI';
 
 const normalizeCategoryImageUrl = (imagePath) => {
   if (!imagePath || typeof imagePath !== 'string') return null;
@@ -52,18 +51,6 @@ export const CategoryNameCell = ({ name, image, subtitle }) => (
       )}
     </div>
   </div>
-);
-
-export const MegaMenuBadge = ({ enabled, className = '' }) => (
-  <Badge variant={enabled ? 'success' : 'neutral'} className={className}>
-    {enabled ? 'Enabled' : 'Disabled'}
-  </Badge>
-);
-
-export const NavbarVisibilityBadge = ({ visible, className = '' }) => (
-  <Badge variant={visible ? 'info' : 'neutral'} className={className}>
-    {visible ? 'Visible' : 'Hidden'}
-  </Badge>
 );
 
 export const CategoryRowActions = ({ name, onEdit, onDelete }) => (

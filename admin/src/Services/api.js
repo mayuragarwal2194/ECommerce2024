@@ -339,47 +339,304 @@ export const getProductById = async (id) => {
 };
 
 
-export const getTopCategories = async () => {
-  try {
-    const response = await fetch(`${API_URL}/api/v1/topcategories`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch parent categories');
-    }
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error fetching parent categories:', error);
-    throw error;
+export const getCategories = async ({ tree = false, activeOnly = false, status = '' } = {}) => {
+  const params = new URLSearchParams();
+  if (tree) params.set('tree', 'true');
+  if (activeOnly) params.set('activeOnly', 'true');
+  if (status) params.set('status', status);
+  const qs = params.toString();
+  const response = await adminFetch(`/api/v1/categories${qs ? `?${qs}` : ''}`, { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch categories'));
   }
-}
-
-export const getParentCategories = async () => {
-  try {
-    const response = await fetch(`${API_URL}/api/v1/parentcategories`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch parent categories');
-    }
-    const data = await response.json();
-    // console.log(data);
-    return data;
-  } catch (error) {
-    console.error('Error fetching parent categories:', error);
-    throw error;
-  }
+  return response.json();
 };
 
-export const getChildCategories = async () => {
-  try {
-    const response = await fetch(`${API_URL}/api/v1/childcategories`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch child categories');
-    }
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error fetching child categories:', error);
+export const getTrashedCategories = async () => {
+  const response = await adminFetch('/api/v1/categories/trash', { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch trashed categories'));
+  }
+  return response.json();
+};
+
+export const getCategoryImpact = async (id) => {
+  const response = await adminFetch(`/api/v1/categories/${id}/impact`, { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to inspect category dependencies'));
+  }
+  return response.json();
+};
+
+export const getCategoryByIdOrSlug = async (idOrSlug) => {
+  const response = await adminFetch(`/api/v1/categories/${encodeURIComponent(idOrSlug)}`, { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch category'));
+  }
+  return response.json();
+};
+
+export const createCategory = async (formData) => {
+  const response = await adminFetch('/api/v1/categories', {
+    method: 'POST',
+    body: formData,
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to create category'));
+  }
+  return response.json();
+};
+
+export const updateCategory = async (id, formData) => {
+  const response = await adminFetch(`/api/v1/categories/${id}`, {
+    method: 'PUT',
+    body: formData,
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update category'));
+  }
+  return response.json();
+};
+
+export const archiveCategory = async (id) => {
+  const response = await adminFetch(`/api/v1/categories/${id}/archive`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to archive category'));
+  }
+  return response.json();
+};
+
+export const trashCategory = async (id) => {
+  const response = await adminFetch(`/api/v1/categories/${id}/trash`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to move category to Trash'));
+  }
+  return response.json();
+};
+
+export const restoreCategory = async (id, { restoreDescendants = false } = {}) => {
+  const response = await adminFetch(`/api/v1/categories/${id}/restore`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ restoreDescendants }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to restore category'));
+  }
+  return response.json();
+};
+
+export const permanentDeleteCategory = async (id, { confirmName = '' } = {}) => {
+  const response = await adminFetch(`/api/v1/categories/${id}/permanent`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmName }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to permanently delete category'));
+  }
+  return response.json();
+};
+
+export const deleteCategory = async (id) => {
+  const response = await adminFetch(`/api/v1/categories/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to delete category'));
+  }
+  return response.json();
+};
+
+export const getNavigationMenus = async () => {
+  const response = await adminFetch('/api/v1/admin/navigation/menus', { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch navigation menus'));
+  }
+  return response.json();
+};
+
+export const createNavigationMenu = async (payload) => {
+  const response = await adminFetch('/api/v1/admin/navigation/menus', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to create navigation menu'));
+  }
+  return response.json();
+};
+
+export const updateNavigationMenu = async (id, payload) => {
+  const response = await adminFetch(`/api/v1/admin/navigation/menus/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update navigation menu'));
+  }
+  return response.json();
+};
+
+export const deleteNavigationMenu = async (id, { cascade = false } = {}) => {
+  const response = await adminFetch(
+    `/api/v1/admin/navigation/menus/${id}${cascade ? '?cascade=true' : ''}`,
+    { method: 'DELETE' }
+  );
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to delete navigation menu'));
+  }
+  return response.json();
+};
+
+export const getNavigationMenuItems = async (menuId) => {
+  const response = await adminFetch(`/api/v1/admin/navigation/menus/${menuId}/items`, {
+    method: 'GET',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch menu items'));
+  }
+  return response.json();
+};
+
+export const createNavigationMenuItem = async (menuId, payload) => {
+  const response = await adminFetch(`/api/v1/admin/navigation/menus/${menuId}/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to create menu item'));
+  }
+  return response.json();
+};
+
+export const updateNavigationMenuItem = async (itemId, payload) => {
+  const response = await adminFetch(`/api/v1/admin/navigation/items/${itemId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update menu item'));
+  }
+  return response.json();
+};
+
+export const deleteNavigationMenuItem = async (itemId, { cascade = false } = {}) => {
+  const response = await adminFetch(
+    `/api/v1/admin/navigation/items/${itemId}${cascade ? '?cascade=true' : ''}`,
+    { method: 'DELETE' }
+  );
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to delete menu item'));
+  }
+  return response.json();
+};
+
+export const reorderNavigationMenuItems = async (menuId, payload) => {
+  const response = await adminFetch(`/api/v1/admin/navigation/menus/${menuId}/reorder`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errorMessage = await parseApiError(response, 'Failed to reorder menu items');
+    const error = new Error(errorMessage);
+    error.status = response.status;
     throw error;
   }
+  return response.json();
+};
+
+export const getCmsPages = async ({ status } = {}) => {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+  const response = await adminFetch(`/api/v1/admin/pages${qs}`, { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch CMS pages'));
+  }
+  return response.json();
+};
+
+export const getCmsPageById = async (id) => {
+  const response = await adminFetch(`/api/v1/admin/pages/${id}`, { method: 'GET' });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch CMS page'));
+  }
+  return response.json();
+};
+
+export const createCmsPage = async (payload) => {
+  const response = await adminFetch('/api/v1/admin/pages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to create CMS page'));
+  }
+  return response.json();
+};
+
+export const updateCmsPage = async (id, payload) => {
+  const response = await adminFetch(`/api/v1/admin/pages/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update CMS page'));
+  }
+  return response.json();
+};
+
+export const updateCmsPageStatus = async (id, status) => {
+  const response = await adminFetch(`/api/v1/admin/pages/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update page status'));
+  }
+  return response.json();
+};
+
+export const deleteCmsPage = async (id) => {
+  const response = await adminFetch(`/api/v1/admin/pages/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to delete CMS page'));
+  }
+  return response.json();
+};
+
+export const getArchiveItemsRequest = async ({
+  module = '',
+  search = '',
+  page = 1,
+  limit = 15,
+} = {}) => {
+  const params = new URLSearchParams();
+  if (module) params.set('module', module);
+  if (search) params.set('search', search);
+  if (page !== undefined) params.set('page', String(page));
+  if (limit !== undefined) params.set('limit', String(limit));
+  const qs = params.toString();
+  const response = await adminFetch(`/api/v1/admin/archive${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch archived items'));
+  }
+  return response.json();
 };
 
 export const getAvailableSizes = async () => {

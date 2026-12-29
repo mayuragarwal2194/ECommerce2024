@@ -36,108 +36,77 @@ export const getAllSizes = async () => {
   }
 };
 
-// Get all parents categories
-export const fetchParentCategories = async () => {
-  const response = await fetch(`${API_URL}/api/v1/parentcategories`);
+// Unified Category API helpers
+export const fetchCategories = async ({ tree = false, activeOnly = true } = {}) => {
+  try {
+    const params = new URLSearchParams();
+    if (tree) params.set('tree', 'true');
+    if (activeOnly) params.set('activeOnly', 'true');
+    const qs = params.toString();
+    const response = await fetch(`${API_URL}/api/v1/categories${qs ? `?${qs}` : ''}`);
+    if (response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return data;
+      }
+    }
+  } catch (error) {
+    console.error('Error fetching unified categories:', error);
+  }
+  return [];
+};
+
+export const fetchCategoryByIdOrSlug = async (idOrSlug) => {
+  const response = await fetch(
+    `${API_URL}/api/v1/categories/${encodeURIComponent(idOrSlug)}?activeOnly=true`
+  );
   if (!response.ok) {
-    throw new Error('Failed to fetch categories');
+    return null;
   }
-  const data = await response.json();
-  // console.log(data);
-  return data;
+  return response.json();
 };
 
-// Get all Child categories
-export const fetchChildCategories = async () => {
-  const response = await fetch(`${API_URL}/api/v1/childcategories`);
+export const fetchProductsByCategory = async (idOrSlug, { page, limit } = {}) => {
+  const params = new URLSearchParams();
+  if (page !== undefined) params.set('page', String(page));
+  if (limit !== undefined) params.set('limit', String(limit));
+  const qs = params.toString();
+  const response = await fetch(
+    `${API_URL}/products/by-category/${encodeURIComponent(idOrSlug)}${qs ? `?${qs}` : ''}`
+  );
   if (!response.ok) {
-    throw new Error('Failed to fetch categories');
+    return null;
   }
-  const data = await response.json();
-  // console.log(data);
-  return data;
+  return response.json();
 };
 
-// Get all Top Categories
-export const fetchTopCategories = async () => {
+export const fetchPublicNavigation = async (location) => {
   try {
-    const response = await fetch(`${API_URL}/api/v1/topcategories`);
+    const response = await fetch(`${API_URL}/api/v1/navigation/${encodeURIComponent(location)}`);
     if (!response.ok) {
-      throw new Error('Failed to fetch parent categories');
+      return null;
     }
-    const data = await response.json();
-    // console.log(data);
-    return data;
+    return response.json();
   } catch (error) {
-    console.error('Error fetching parent categories:', error);
-    throw error;
-  }
-}
-
-
-// New function to fetch products by category
-export const getProductsByTopCategory = async (categoryId) => {
-  try {
-    // console.log('Fetching products for category ID:', categoryId);
-
-    const response = await fetch(`${API_URL}/products/category/${categoryId}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch products: ${response.statusText}`);
-    }
-    const data = await response.json();
-
-    if (data.length === 0) {
-      console.info('No products found for this category.');
-      return [];
-    }
-
-    return data;
-  } catch (error) {
-    console.error('Error fetching products by category:', error);
-    throw error;
+    console.error('Error fetching navigation menu:', error);
+    return null;
   }
 };
 
-// Get Products By Parent Category
-export const fetchProductsByParentCategory = async (parentId) => {
-  try {
-    const response = await fetch(`${API_URL}/products/parentcat/${parentId}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch products: ${response.statusText}`);
-    }
-    const data = await response.json();
-
-    if (data.length === 0) {
-      console.info('No products found for this category.');
-      return [];
-    }
-    return data;
-  } catch (error) {
-    console.error('Error fetching products by category:', error);
-    throw error;
+export const fetchPublicPageBySlug = async (slug) => {
+  const normalizedSlug = typeof slug === 'string' ? slug.trim().toLowerCase() : '';
+  if (!normalizedSlug) {
+    return null;
   }
-};
 
-// Get Products By Child Category
-export const fetchProductsByChildCategory = async (childId) => {
-  try {
-    const response = await fetch(`${API_URL}/products/childcat/${childId}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch products: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-
-    if (data.length === 0) {
-      console.info('No products found for this category.');
-      return [];
-    }
-
-    return data;
-  } catch (error) {
-    console.error('Error fetching products by category:', error);
-    throw error;
+  const response = await fetch(`${API_URL}/api/v1/pages/${encodeURIComponent(normalizedSlug)}`);
+  if (response.status === 404) {
+    return null;
   }
+  if (!response.ok) {
+    throw new Error('Failed to load page');
+  }
+  return response.json();
 };
 
 // Updated handleLogin to process the server response

@@ -6,7 +6,6 @@ const path = require('path');
 const bodyParser = require('body-parser');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
-const ParentCategory = require('./models/parentCategory');
 
 // Initialize Express app
 const app = express();
@@ -72,9 +71,7 @@ app.use(
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Import routes
-const topCategoryRoutes = require('./routes/topCategoryRoutes');
-const childCategoryRoutes = require('./routes/childCategoryRoutes');
-const parentCategoryRoutes = require('./routes/parentCategoryRoutes');
+const categoryRoutes = require('./routes/categoryRoutes');
 const productRoutes = require('./routes/productRoutes');
 const sizeRoutes = require('./routes/sizeRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
@@ -96,27 +93,17 @@ const {
   permissionRouter: adminPermissionRoutes,
 } = require('./routes/adminRbacRoutes');
 const adminAuditLogRoutes = require('./routes/adminAuditLogRoutes');
-
-// Function to recreate indexes
-const recreateIndexes = async () => {
-  try {
-    await ParentCategory.syncIndexes(); // This will recreate the indexes
-    console.log('Indexes recreated');
-  } catch (err) {
-    console.error('Error recreating indexes:', err);
-  }
-};
+const { publicNavigationRoutes, adminNavigationRoutes } = require('./routes/navigationRoutes');
+const { publicCmsPageRoutes, adminCmsPageRoutes } = require('./routes/cmsPageRoutes');
+const adminArchiveRoutes = require('./routes/archiveRoutes');
 
 // Start server function
 const startServer = async () => {
   try {
     await connectDB(MONGODB_URI, PORT);
-    await recreateIndexes();
 
     // Routes
-    app.use('/api/v1/topcategories', topCategoryRoutes);
-    app.use('/api/v1/parentcategories', parentCategoryRoutes);
-    app.use('/api/v1/childcategories', childCategoryRoutes);
+    app.use('/api/v1/categories', categoryRoutes);
     app.use('/products', productRoutes);
     app.use('/api/v1/size', sizeRoutes);
     app.use('/api/v1/reviews', reviewRoutes);
@@ -137,6 +124,11 @@ const startServer = async () => {
     app.use('/api/v1/admin/accounts', adminAccountRoutes);
     app.use('/api/v1/admin/permissions', adminPermissionRoutes);
     app.use('/api/v1/admin/audit-logs', adminAuditLogRoutes);
+    app.use('/api/v1/navigation', publicNavigationRoutes);
+    app.use('/api/v1/admin/navigation', adminNavigationRoutes);
+    app.use('/api/v1/pages', publicCmsPageRoutes);
+    app.use('/api/v1/admin/pages', adminCmsPageRoutes);
+    app.use('/api/v1/admin/archive', adminArchiveRoutes);
 
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);

@@ -177,8 +177,8 @@ describe('QA Security Matrix & Adversarial Edge Cases', () => {
     roles.clear();
   });
 
-  it('evaluates every single one of the 25 catalog permissions across all precedence states', () => {
-    assert.equal(PERMISSION_KEYS.length, 25);
+  it('evaluates every single one of the 30 catalog permissions across all precedence states', () => {
+    assert.equal(PERMISSION_KEYS.length, 30);
 
     for (const key of PERMISSION_KEYS) {
       // Missing / inactive admin -> deny

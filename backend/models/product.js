@@ -59,7 +59,7 @@ const productSchema = new mongoose.Schema({
   oldPrice: Number,
   category: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'ChildCategory',
+    ref: 'Category',
     required: true
   },
   isPopular: {
@@ -106,5 +106,7 @@ productSchema.pre('save', function (next) {
   this.stockStatus = isInStock ? 'In Stock' : 'Out Of Stock';
   next();
 });
+
+productSchema.index({ category: 1 });
 
 module.exports = mongoose.model('Product', productSchema);

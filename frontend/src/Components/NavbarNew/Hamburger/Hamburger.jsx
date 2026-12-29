@@ -1,29 +1,58 @@
 import React, { useState, useEffect } from 'react';
 import './Hamburger.css';
-import { fetchTopCategories } from '../../../services/api';
+import { fetchPublicNavigation, fetchCategories } from '../../../services/api';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { Link } from 'react-router-dom';
 import { isAuthenticated } from '../../Utils/utils';
+import NavItemLink from '../NavItemLink';
+
+const MAX_MOBILE_NAV_DEPTH = 8;
+
+const STATIC_NAV_ROUTES = {
+  home: '/',
+  'about us': '/about',
+  about: '/about',
+  'contact us': '/contact',
+  contact: '/contact',
+};
+
+const mapCategoryTreeToNavItems = (nodes = [], depth = 0) =>
+  nodes.map((cat) => {
+    const lowerName = (cat.name || '').toLowerCase().trim();
+    const isStaticRoot =
+      depth === 0 && Object.prototype.hasOwnProperty.call(STATIC_NAV_ROUTES, lowerName);
+    return {
+      _id: cat._id,
+      label: cat.name,
+      resolvedUrl: isStaticRoot ? STATIC_NAV_ROUTES[lowerName] : `/c/${cat.slug || cat._id}`,
+      children: isStaticRoot ? [] : mapCategoryTreeToNavItems(cat.children || [], depth + 1),
+    };
+  });
 
 const Hamburger = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTopCategory, setActiveTopCategory] = useState(null);
-  const [activeParentCategory, setActiveParentCategory] = useState(null);
-  const [topCategories, setTopCategories] = useState([]);
+  const [expandedNestedIds, setExpandedNestedIds] = useState({});
+  const [navItems, setNavItems] = useState([]);
 
-  const fetchCategories = async () => {
+  const loadNavigation = async () => {
     try {
-      const topCats = await fetchTopCategories();
-      setTopCategories(topCats);
+      const mobileNav = (await fetchPublicNavigation('mobile')) || (await fetchPublicNavigation('header'));
+      if (mobileNav && Array.isArray(mobileNav.items) && mobileNav.items.length > 0) {
+        setNavItems(mobileNav.items);
+        return;
+      }
+      const categoryTree = await fetchCategories({ tree: true, activeOnly: true });
+      setNavItems(mapCategoryTreeToNavItems(Array.isArray(categoryTree) ? categoryTree : []));
     } catch (error) {
-      console.error('Error fetching categories:', error);
-      toast.error('Failed to fetch categories. Please try again later.');
+      console.error('Error fetching navigation:', error);
+      toast.error('Failed to fetch navigation. Please try again later.');
     }
   };
 
   useEffect(() => {
-    fetchCategories();
+    loadNavigation();
   }, []);
 
   const toggleMenu = () => {
@@ -44,12 +73,78 @@ const Hamburger = () => {
 
   const handleTopCategoryClick = (topId) => {
     setActiveTopCategory(activeTopCategory === topId ? null : topId);
-    setActiveParentCategory(null); // Close all parent categories when changing top category
+    setExpandedNestedIds({});
   };
 
-  const handleParentCategoryClick = (parentId, e) => {
-    e.stopPropagation(); // Prevents event bubbling
-    setActiveParentCategory(activeParentCategory === parentId ? null : parentId);
+  const handleNestedCategoryClick = (nestedId, e) => {
+    e.stopPropagation();
+    setExpandedNestedIds((prev) => ({
+      ...prev,
+      [nestedId]: !prev[nestedId],
+    }));
+  };
+
+  const renderNestedItems = (items = [], depth = 1, visitedIds = new Set()) => {
+    if (!Array.isArray(items) || depth > MAX_MOBILE_NAV_DEPTH) {
+      return null;
+    }
+
+    return items.map((child) => {
+      if (!child || !child._id) {
+        return null;
+      }
+      const childId = String(child._id);
+      if (visitedIds.has(childId)) {
+        return null;
+      }
+
+      const nextVisited = new Set(visitedIds);
+      nextVisited.add(childId);
+
+      const subChildren = Array.isArray(child.children) ? child.children : [];
+      if (subChildren.length === 0 || depth === MAX_MOBILE_NAV_DEPTH) {
+        if (depth === 1) {
+          return (
+            <div key={childId} className="hamvurger-nav-item py-2">
+              <NavItemLink
+                to={child.resolvedUrl || child.url || '/'}
+                openInNewTab={child.openInNewTab}
+                className="text-decoration-none text-capitalize d-block"
+                onClick={closeMenu}
+              >
+                {child.label}
+              </NavItemLink>
+            </div>
+          );
+        }
+        return (
+          <NavItemLink
+            key={childId}
+            to={child.resolvedUrl || child.url || '/'}
+            openInNewTab={child.openInNewTab}
+            className="child-option text-decoration-none d-block"
+            onClick={closeMenu}
+          >
+            {child.label}
+          </NavItemLink>
+        );
+      }
+
+      const isExpanded = Boolean(expandedNestedIds[childId]);
+      return (
+        <div key={childId} className="hamvurger-nav-item">
+          <div className="select py-2" onClick={(e) => handleNestedCategoryClick(childId, e)}>
+            <span className="text-capitalize">{child.label}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" className={`${isExpanded ? 'rotate' : ''}`} width="1em" height="1em" viewBox="0 0 24 24">
+              <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="m6 9l6 6l6-6" />
+            </svg>
+          </div>
+          <div className={`child-options-list ${isExpanded ? 'active' : ''}`}>
+            {renderNestedItems(subChildren, depth + 1, nextVisited)}
+          </div>
+        </div>
+      );
+    });
   };
 
   return (
@@ -89,35 +184,44 @@ const Hamburger = () => {
           </div>
 
           <div className="hamburger-navs px-12">
-            {topCategories.map(({ _id: topId, name: topName, children: parentCategories }) => (
-              <div key={topId} className="select-menu py-2">
-                <div className="select" onClick={() => handleTopCategoryClick(topId)}>
-                  <span className={`topcat text-capitalize ${activeTopCategory === topId && 'active'}`}>{topName}</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" className={`${activeTopCategory === topId ? 'rotate' : ''}`} width="1em" height="1em" viewBox="0 0 24 24">
-                    <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="m6 9l6 6l6-6" />
-                  </svg>
-                </div>
-                <div className={`options-list ${activeTopCategory === topId ? 'active' : ''}`}>
-                  {parentCategories.map(({ _id: parentId, name: parentName, children: childCategories }) => (
-                    <div key={parentId} className="hamvurger-nav-item">
-                      <div className="select py-2" onClick={(e) => handleParentCategoryClick(parentId, e)}>
-                        <span className='text-capitalize'>{parentName}</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" className={`${activeParentCategory === parentId ? 'rotate' : ''}`} width="1em" height="1em" viewBox="0 0 24 24">
-                          <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="m6 9l6 6l6-6" />
-                        </svg>
-                      </div>
-                      <div className={`child-options-list ${activeParentCategory === parentId ? 'active' : ''}`}>
-                        {childCategories.map(({ _id: childId, name: childName }) => (
-                          <Link key={childId} to={`/childcat/${childId}`} className="child-option text-decoration-none d-block" onClick={closeMenu}>
-                            {childName}
-                          </Link>
-                        ))}
-                      </div>
+            {Array.isArray(navItems) &&
+              navItems.map((item) => {
+                if (!item || !item._id) {
+                  return null;
+                }
+                const itemId = String(item._id);
+                const children = Array.isArray(item.children) ? item.children : [];
+                if (children.length === 0) {
+                  return (
+                    <div key={itemId} className="select-menu py-2">
+                      <NavItemLink
+                        to={item.resolvedUrl || item.url || '/'}
+                        openInNewTab={item.openInNewTab}
+                        className="text-decoration-none text-capitalize d-block"
+                        onClick={closeMenu}
+                      >
+                        <span className="topcat text-capitalize">{item.label}</span>
+                      </NavItemLink>
                     </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+                  );
+                }
+
+                return (
+                  <div key={itemId} className="select-menu py-2">
+                    <div className="select" onClick={() => handleTopCategoryClick(itemId)}>
+                      <span className={`topcat text-capitalize ${activeTopCategory === itemId && 'active'}`}>
+                        {item.label}
+                      </span>
+                      <svg xmlns="http://www.w3.org/2000/svg" className={`${activeTopCategory === itemId ? 'rotate' : ''}`} width="1em" height="1em" viewBox="0 0 24 24">
+                        <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="m6 9l6 6l6-6" />
+                      </svg>
+                    </div>
+                    <div className={`options-list ${activeTopCategory === itemId ? 'active' : ''}`}>
+                      {renderNestedItems(children, 1, new Set([itemId]))}
+                    </div>
+                  </div>
+                );
+              })}
             <ul className='list-unstyled border-top mt-5'>
               <li className='ps-0 py-2'>Shop</li>
               <li className='ps-0 py-2'>About</li>

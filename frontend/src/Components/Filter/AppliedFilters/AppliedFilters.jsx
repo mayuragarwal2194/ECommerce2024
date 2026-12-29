@@ -1,24 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { fetchTopCategories, getAllSizes } from '../../../services/api'; // Adjust the import path if needed
+import { fetchCategories, getAllSizes } from '../../../services/api'; // Adjust the import path if needed
 
 const AppliedFilters = ({ filters, onRemoveFilter }) => {
-  const [topCategoryNames, setTopCategoryNames] = useState({}); // Map of ID to Name
+  const [categoryNames, setCategoryNames] = useState({}); // Map of ID to Name
   const [sizeNames, setSizeNames] = useState({}); // Map of Size ID to Size Name
 
-  // Fetch top categories and sizes on component mount
+  // Fetch categories and sizes on component mount
   useEffect(() => {
     const loadFiltersData = async () => {
       try {
-        // Fetch top categories and sizes in parallel
-        const [categories, sizes] = await Promise.all([fetchTopCategories(), getAllSizes()]);
+        // Fetch unified categories (with legacy fallback) and sizes in parallel
+        const [unified, sizes] = await Promise.all([
+          fetchCategories({ activeOnly: true }),
+          getAllSizes(),
+        ]);
+        const categories = Array.isArray(unified) ? unified : [];
 
-        // Build mapping for top categories
+        // Build mapping for categories
         const categoryMap = categories.reduce((acc, category) => {
           acc[category._id] = category.name;
           return acc;
         }, {});
 
-        setTopCategoryNames(categoryMap);
+        setCategoryNames(categoryMap);
 
         // Build mapping for sizes
         const sizeMap = sizes.reduce((acc, size) => {
@@ -38,13 +42,13 @@ const AppliedFilters = ({ filters, onRemoveFilter }) => {
   const renderFilterChips = () => {
     const chips = [];
 
-    // Render top category chips
-    if (filters.topCategories.length > 0) {
-      filters.topCategories.forEach((categoryId) => {
-        const categoryName = topCategoryNames[categoryId] || categoryId; // Use ID if name not found
+    // Render category chips
+    if (filters.categories?.length > 0) {
+      filters.categories.forEach((categoryId) => {
+        const categoryName = categoryNames[categoryId] || categoryId; // Use ID if name not found
         chips.push({
-          label: `Top Category: ${categoryName}`,
-          key: `topCategories-${categoryId}`,
+          label: `Category: ${categoryName}`,
+          key: `categories-${categoryId}`,
         });
       });
     }

@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import Slider from "react-slick";
 import './BestProducts.css';
 import ItemNew from '../ItemNew/ItemNew';
-import { fetchTopCategories, getProductsByTopCategory } from '../../services/api';
+import {
+  fetchCategories as fetchUnifiedCategories,
+  fetchProductsByCategory,
+} from '../../services/api';
 
 const BestProducts = () => {
   const [popularProducts, setPopularProducts] = useState([]);
@@ -11,40 +14,51 @@ const BestProducts = () => {
   const sliderRef = useRef(null); // Add this line at the beginning
 
   useEffect(() => {
+    let active = true;
     const fetchCategories = async () => {
       try {
-        const categoryData = await fetchTopCategories();
+        const unified = await fetchUnifiedCategories({ activeOnly: true });
+        if (!active) return;
+        const categoryData = Array.isArray(unified)
+          ? unified.filter((c) => c.level === 0)
+          : [];
         const womenCategory = categoryData.find(category => category.name.toLowerCase() === 'women');
         const menCategory = categoryData.find(category => category.name.toLowerCase() === 'men');
         setCategories({ women: womenCategory?._id, men: menCategory?._id });
-
-        if (womenCategory) {
-          const products = await getProductsByTopCategory(womenCategory._id);
-          const popularItems = products.filter(product => product.isPopular);
-          setPopularProducts(popularItems);
-        }
       } catch (error) {
         console.error('Error fetching categories or products:', error);
       }
     };
 
     fetchCategories();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
+    let active = true;
     const fetchProducts = async () => {
-      if (categories[activeTab]) {
-        try {
-          const products = await getProductsByTopCategory(categories[activeTab]);
-          const popularItems = products.filter(product => product.isPopular);
-          setPopularProducts(popularItems);
-        } catch (error) {
-          console.error('Error fetching popular products:', error);
-        }
+      if (!categories[activeTab]) {
+        setPopularProducts([]);
+        return;
+      }
+
+      try {
+        const unifiedRes = await fetchProductsByCategory(categories[activeTab]);
+        if (!active) return;
+        const products = Array.isArray(unifiedRes?.products) ? unifiedRes.products : [];
+        const popularItems = products.filter(product => product.isPopular);
+        setPopularProducts(popularItems);
+      } catch (error) {
+        console.error('Error fetching popular products:', error);
       }
     };
 
     fetchProducts();
+    return () => {
+      active = false;
+    };
   }, [activeTab, categories]);
 
   useEffect(() => {

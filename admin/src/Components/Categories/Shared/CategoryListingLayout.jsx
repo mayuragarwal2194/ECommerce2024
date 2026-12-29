@@ -185,7 +185,7 @@ const CategoryListingLayout = ({
           loading={deleteDialog.loading}
         />
       )}
-      <ToastContainer />
+      <ToastContainer position="bottom-right" />
     </div>
   );
 };

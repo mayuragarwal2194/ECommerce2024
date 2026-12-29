@@ -1,67 +1,83 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './CSS/ShopCategory.css';
-import { getProductsByTopCategory, fetchTopCategories } from '../services/api';
+import { fetchProductsByCategory } from '../services/api';
 import ItemNew from '../Components/ItemNew/ItemNew';
 
+const PAGE_STEP = 20;
+
 const ShopCategory = () => {
-  const { categoryId } = useParams(); // This is the category name from URL
+  const { categoryId } = useParams(); // Category slug or ID from URL
   const [products, setProducts] = useState([]);
+  const [sortOrder, setSortOrder] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Function to fetch category data
+    let active = true;
+
     const fetchCategoryData = async () => {
-      // Clear state before fetching new data
       setProducts([]);
+      setSortOrder('');
+      setVisibleCount(PAGE_STEP);
       setLoading(true);
       setError(null);
 
       try {
-        // Fetch all categories
-        const categoryData = await fetchTopCategories();
+        const unifiedResult = await fetchProductsByCategory(categoryId);
+        if (!active) return;
 
-        // Find the category ID based on the category name from the URL
-        const category = categoryData.find(cat => cat.name.toLowerCase() === categoryId.toLowerCase());
-
-        if (category) {
-          // Fetch products by category ID
-          const products = await getProductsByTopCategory(category._id);
-          setProducts(products);
-          if (products.length === 0) {
-            // Optionally handle the case where no products are found
-            console.info('No products found for this category.');
-          }
+        if (!unifiedResult) {
+          setProducts([]);
         } else {
-          setError('Category not found');
-          console.error('Category not found');
+          setProducts(Array.isArray(unifiedResult.products) ? unifiedResult.products : []);
         }
-      } catch (error) {
+      } catch (err) {
+        if (!active) return;
         setError('Error fetching category data');
-        console.error('Error fetching category data:', error);
+        console.error('Error fetching category data:', err);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
-    // Invoke the function to fetch data
     fetchCategoryData();
 
-    // Cleanup function to reset states on category change
     return () => {
-      setProducts([]);
-      setLoading(false);
-      setError(null);
+      active = false;
     };
   }, [categoryId]);
 
+  const sortedProducts = useMemo(() => {
+    if (!sortOrder) return products;
+    const copy = [...products];
+    if (sortOrder === 'price-asc') {
+      copy.sort((a, b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
+    } else if (sortOrder === 'price-desc') {
+      copy.sort((a, b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
+    }
+    return copy;
+  }, [products, sortOrder]);
+
+  const visibleProducts = sortedProducts.slice(0, visibleCount);
+
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="shop-category mt-5">
+        <div className="container py-5 text-center">Loading products...</div>
+      </div>
+    );
   }
 
   if (error) {
-    return <div>Error: {error}</div>;
+    return (
+      <div className="shop-category mt-5">
+        <div className="container py-5 text-center">{error}</div>
+      </div>
+    );
   }
 
   return (
@@ -69,16 +85,26 @@ const ShopCategory = () => {
       <div className="container">
         <div className="shopcategory-indexsort my-4 d-flex align-items-center justify-content-between">
           <p className='mb-0'>
-            <span className='fw-600'>Showing 1-{products.length}</span> Out of {products.length} products
+            <span className='fw-600'>
+              Showing {visibleProducts.length > 0 ? 1 : 0}-{visibleProducts.length}
+            </span>{' '}
+            Out of {sortedProducts.length} products
           </p>
-          <div className="shopcategory-sort rounded-pill px-4 py-2">
-            Sort By <i className="ri-arrow-down-s-line"></i>
-          </div>
+          <select
+            aria-label="Sort products"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value)}
+            className="shopcategory-sort rounded-pill px-4 py-2 bg-white"
+          >
+            <option value="">Sort By</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+          </select>
         </div>
         <div className="shopcategory-products">
           <div className="row row-cols-2 row-cols-md-5 g-4">
-            {products.length > 0 ? (
-              products.map((item) => (
+            {visibleProducts.length > 0 ? (
+              visibleProducts.map((item) => (
                 <ItemNew
                   key={item._id}
                   id={item._id}
@@ -94,9 +120,17 @@ const ShopCategory = () => {
             )}
           </div>
         </div>
-        <div className='shopcategory-loadmore text-center my-5 pb-5'>
-          <button className='rounded-pill fw-500 px-5 py-3'>Explore More</button>
-        </div>
+        {visibleCount < sortedProducts.length && (
+          <div className='shopcategory-loadmore text-center my-5 pb-5'>
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_STEP)}
+              className='rounded-pill fw-500 px-5 py-3'
+            >
+              Explore More
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

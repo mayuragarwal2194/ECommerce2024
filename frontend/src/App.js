@@ -1,8 +1,9 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './App.css';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import Shop from './Pages/Shop/Shop';
 import ShopCategory from './Pages/ShopCategory';
+import CategoryPage from './Pages/CategoryPage';
 import Product from './Pages/Product';
 import Cart from './Pages/Cart';
 import Announcement from './Components/Announcement/Announcement';
@@ -10,10 +11,6 @@ import NavbarNew from './Components/NavbarNew/NavbarNew';
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import FooterNew from './Components/FooterNew/FooterNew';
-import ProductsByTopCategory from './Pages/ProductsByTopCategory'; // New component
-import ProductsByParentCategory from './Pages/ProductsByParentCategory'; // New component
-import ProductsByChildCategory from './Pages/ProductsByChildCategory'; // New component
-import ShopContextProvider, { ShopContext } from './Context/ShopContext';
 import CartDrawer from './Components/NavbarNew/CartDrawer/CartDrawer';
 import Contact from './Pages/Contact/Contact';
 import Profile from './Components/Profile/Profile';
@@ -29,7 +26,9 @@ import ScrollToTop from './Components/ScrollToTop/ScrollToTop';
 import ScrollToTopBtn from './Components/ScrollToTopBtn/ScrollToTopBtn';
 import LiveSearch from './Components/LiveSearch/LiveSearch';
 import FloatingWhatsapp from './Components/FloatingWhatsapp/FloatingWhatsapp';
+import ShopContextProvider from './Context/ShopContext';
 import Home from './Pages/Home';
+import CmsPage from './Pages/CmsPage';
 import CheckOut from './Pages/Checkout/CheckOut';
 import Thankyou from './Pages/Thankyou/Thankyou';
 
@@ -49,6 +48,13 @@ function App() {
       </BrowserRouter>
     </div>
   );
+}
+
+function LegacyCategoryRedirect() {
+  const { categoryId, parentId, childId } = useParams();
+  const { search } = useLocation();
+  const identifier = categoryId || parentId || childId;
+  return <Navigate to={`/c/${encodeURIComponent(identifier || '')}${search}`} replace />;
 }
 
 function AppContent() {
@@ -90,9 +96,11 @@ function AppContent() {
         <Route path='/signup' element={<Signup />} />
         <Route path='/contact' element={<Contact />} />
         <Route path='/profile' element={<PrivateRoute element={<Profile />} />} />
-        <Route path='/category/:categoryId' element={<ProductsByTopCategory />} />
-        <Route path='/parentcat/:parentId' element={<ProductsByParentCategory />} />
-        <Route path='/childcat/:childId' element={<ProductsByChildCategory />} />
+        <Route path='/c/:idOrSlug' element={<CategoryPage />} />
+        <Route path='/pages/:slug' element={<CmsPage />} />
+        <Route path='/category/:categoryId' element={<LegacyCategoryRedirect />} />
+        <Route path='/parentcat/:parentId' element={<LegacyCategoryRedirect />} />
+        <Route path='/childcat/:childId' element={<LegacyCategoryRedirect />} />
         <Route path="/password-reset/:token" element={<PasswordReset />} />
         <Route path="/thank-you" element={<Thankyou />} />
       </Routes>

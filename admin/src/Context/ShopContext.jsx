@@ -1,12 +1,12 @@
-import React, { createContext, useState, useEffect } from 'react';
-import { getAllProducts, getParentCategories, getChildCategories } from '../Services/api';
+/* eslint-disable react/prop-types */
+import { createContext, useState, useEffect } from 'react';
+import { getAllProducts, getCategories } from '../Services/api';
 
 export const ShopContext = createContext(null);
 
 const ShopContextProvider = ({ children }) => {
   const [allProducts, setAllProducts] = useState([]);
-  const [parentCategories, setParentCategories] = useState([]);
-  const [childCategories, setChildCategories] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -32,12 +32,8 @@ const ShopContextProvider = ({ children }) => {
       try {
         setCategoriesLoading(true);
         setCategoriesError('');
-        const [parents, children] = await Promise.all([
-          getParentCategories(),
-          getChildCategories(),
-        ]);
-        setParentCategories(Array.isArray(parents) ? parents : []);
-        setChildCategories(Array.isArray(children) ? children : []);
+        const data = await getCategories();
+        setCategories(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error('Error fetching categories', error);
         setCategoriesError(error.message || 'Failed to load categories.');
@@ -111,8 +107,7 @@ const ShopContextProvider = ({ children }) => {
 
   const contextValue = {
     allProducts,
-    parentCategories,
-    childCategories,
+    categories,
     productsLoading,
     productsError,
     categoriesLoading,

@@ -8,15 +8,11 @@ const mongoose = require('mongoose');
 
 const Admin = require('../models/admin');
 const Product = require('../models/product');
-const TopCategory = require('../models/topCategory');
-const ParentCategory = require('../models/parentCategory');
-const ChildCategory = require('../models/childCategory');
+const Category = require('../models/category');
 const Size = require('../models/size');
 
 const productRoutes = require('../routes/productRoutes');
-const topCategoryRoutes = require('../routes/topCategoryRoutes');
-const parentCategoryRoutes = require('../routes/parentCategoryRoutes');
-const childCategoryRoutes = require('../routes/childCategoryRoutes');
+const categoryRoutes = require('../routes/categoryRoutes');
 const couponRoutes = require('../routes/couponRoutes');
 const shippingRoutes = require('../routes/shippingRoutes');
 const sizeRoutes = require('../routes/sizeRoutes');
@@ -30,9 +26,7 @@ describe('Route Protection & Permission Enforcement', () => {
 
   const origAdminFindById = Admin.findById;
   const origProductFind = Product.find;
-  const origTopFind = TopCategory.find;
-  const origParentFind = ParentCategory.find;
-  const origChildFind = ChildCategory.find;
+  const origCategoryFind = Category.find;
   const origSizeFind = Size.find;
   const origSizeFindOne = Size.findOne;
   const origSizeSave = Size.prototype.save;
@@ -75,19 +69,9 @@ describe('Route Protection & Permission Enforcement', () => {
         populate: async () => [],
       }),
     });
-    TopCategory.find = () => ({
-      populate: () => ({
-        exec: async () => [],
-      }),
-    });
-    ParentCategory.find = () => ({
-      populate: () => ({
-        populate: async () => [],
-      }),
-    });
-    ChildCategory.find = () => ({
-      populate: () => ({
-        populate: async () => [],
+    Category.find = () => ({
+      sort: () => ({
+        lean: async () => [],
       }),
     });
     Size.find = async () => [];
@@ -99,9 +83,7 @@ describe('Route Protection & Permission Enforcement', () => {
     const app = express();
     app.use(express.json());
     app.use('/products', productRoutes);
-    app.use('/api/v1/topcategories', topCategoryRoutes);
-    app.use('/api/v1/parentcategories', parentCategoryRoutes);
-    app.use('/api/v1/childcategories', childCategoryRoutes);
+    app.use('/api/v1/categories', categoryRoutes);
     app.use('/api/v1/coupon', couponRoutes);
     app.use('/api/v1/shipping', shippingRoutes);
     app.use('/api/v1/size', sizeRoutes);
@@ -118,9 +100,7 @@ describe('Route Protection & Permission Enforcement', () => {
   after(async () => {
     Admin.findById = origAdminFindById;
     Product.find = origProductFind;
-    TopCategory.find = origTopFind;
-    ParentCategory.find = origParentFind;
-    ChildCategory.find = origChildFind;
+    Category.find = origCategoryFind;
     Size.find = origSizeFind;
     Size.findOne = origSizeFindOne;
     Size.prototype.save = origSizeSave;
@@ -179,15 +159,9 @@ describe('Route Protection & Permission Enforcement', () => {
       ['POST', '/products/add'],
       ['PUT', `/products/${fakeId}`],
       ['DELETE', `/products/${fakeId}`],
-      ['POST', '/api/v1/topcategories'],
-      ['PUT', `/api/v1/topcategories/${fakeId}`],
-      ['DELETE', `/api/v1/topcategories/${fakeId}`],
-      ['POST', '/api/v1/parentcategories'],
-      ['PUT', `/api/v1/parentcategories/${fakeId}`],
-      ['DELETE', `/api/v1/parentcategories/${fakeId}`],
-      ['POST', '/api/v1/childcategories'],
-      ['PUT', `/api/v1/childcategories/${fakeId}`],
-      ['DELETE', `/api/v1/childcategories/${fakeId}`],
+      ['POST', '/api/v1/categories'],
+      ['PUT', `/api/v1/categories/${fakeId}`],
+      ['DELETE', `/api/v1/categories/${fakeId}`],
       ['POST', '/api/v1/coupon'],
       ['PUT', `/api/v1/coupon/${fakeId}`],
       ['DELETE', `/api/v1/coupon/${fakeId}`],
@@ -208,7 +182,7 @@ describe('Route Protection & Permission Enforcement', () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
     const endpoints = [
       ['POST', '/products/add'],
-      ['POST', '/api/v1/topcategories'],
+      ['POST', '/api/v1/categories'],
       ['POST', '/api/v1/coupon'],
       ['POST', '/api/v1/shipping'],
       ['POST', '/api/v1/size'],
@@ -275,7 +249,7 @@ describe('Route Protection & Permission Enforcement', () => {
       ['POST', '/products/add'],
       ['PUT', `/products/${new mongoose.Types.ObjectId()}`],
       ['DELETE', `/products/${new mongoose.Types.ObjectId()}`],
-      ['POST', '/api/v1/topcategories'],
+      ['POST', '/api/v1/categories'],
       ['POST', '/api/v1/coupon'],
       ['POST', '/api/v1/shipping'],
       ['POST', '/api/v1/size'],
@@ -317,9 +291,7 @@ describe('Route Protection & Permission Enforcement', () => {
   it('keeps public storefront GET routes accessible without authentication', async () => {
     const publicGets = [
       '/products',
-      '/api/v1/topcategories',
-      '/api/v1/parentcategories',
-      '/api/v1/childcategories',
+      '/api/v1/categories',
       '/api/v1/size',
     ];
 

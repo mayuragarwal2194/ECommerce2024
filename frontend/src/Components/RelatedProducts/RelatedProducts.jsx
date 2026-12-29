@@ -6,9 +6,14 @@ import ItemNew from '../ItemNew/ItemNew';
 const RelatedProducts = ({ category, currentProductId }) => {
   const { allProducts } = useContext(ShopContext);
 
+  const targetCategoryId = String(category?._id || category || '');
+
   // Filter products by category and exclude the current product, then limit to 4 products
   const relatedProducts = allProducts
-    .filter(product => product.category === category && product.id !== currentProductId)
+    .filter((product) => {
+      const prodCatId = String(product.category?._id || product.category || '');
+      return targetCategoryId && prodCatId === targetCategoryId && product._id !== currentProductId;
+    })
     .slice(0, 4); // Limit to 4 products
 
   return (

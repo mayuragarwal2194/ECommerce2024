@@ -1,7 +1,7 @@
 // LiveSearch.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { getAllProducts } from '../../services/api';
-import { fetchTopCategories, fetchParentCategories, fetchChildCategories, API_URL } from '../../services/api';
+import { fetchCategories, API_URL } from '../../services/api';
 import { Link } from 'react-router-dom';
 import './LiveSearch.css'
 
@@ -15,9 +15,7 @@ const extractTag = (tag) => {
 const LiveSearch = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [products, setProducts] = useState([]);
-    const [topCategories, setTopCategories] = useState([]);
-    const [parentCategories, setParentCategories] = useState([]);
-    const [childCategories, setChildCategories] = useState([]);
+    const [categories, setCategories] = useState([]);
     const [filteredProducts, setFilteredProducts] = useState([]);
     const [filteredCategories, setFilteredCategories] = useState([]);
 
@@ -27,16 +25,12 @@ const LiveSearch = () => {
         // Fetch products and categories when the component mounts
         const fetchData = async () => {
             try {
-                // console.log("Fetching all data...");
-                const productsData = await getAllProducts();
-                const topCategoriesData = await fetchTopCategories();
-                const parentCategoriesData = await fetchParentCategories();
-                const childCategoriesData = await fetchChildCategories();
-
+                const [productsData, unifiedCategories] = await Promise.all([
+                    getAllProducts(),
+                    fetchCategories({ activeOnly: true }),
+                ]);
                 setProducts(productsData);
-                setTopCategories(topCategoriesData);
-                setParentCategories(parentCategoriesData);
-                setChildCategories(childCategoriesData);
+                setCategories(Array.isArray(unifiedCategories) ? unifiedCategories : []);
             } catch (error) {
                 console.error("Error fetching data:", error);
             }
@@ -52,24 +46,21 @@ const LiveSearch = () => {
         } else {
             // console.log("Filtering data for search term:", searchTerm);
 
+            const q = searchTerm.toLowerCase();
             const filteredProducts = products.filter(product =>
-                product.itemName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                product.shortDescription.toLowerCase().includes(searchTerm.toLowerCase())
+                product.itemName.toLowerCase().includes(q) ||
+                product.shortDescription.toLowerCase().includes(q)
             );
 
-            const filteredCategories = [
-                ...topCategories.filter(category => category.name.toLowerCase().includes(searchTerm.toLowerCase())),
-                ...parentCategories.filter(category => category.name.toLowerCase().includes(searchTerm.toLowerCase())),
-                ...childCategories.filter(category => category.name.toLowerCase().includes(searchTerm.toLowerCase())),
-            ];
-
-            // console.log("Filtered products:", filteredProducts);
-            // console.log("Filtered categories:", filteredCategories);
+            const filteredCategories = categories.filter(category =>
+                (category.name || '').toLowerCase().includes(q) ||
+                (category.slug || '').toLowerCase().includes(q)
+            );
 
             setFilteredProducts(filteredProducts);
             setFilteredCategories(filteredCategories);
         }
-    }, [searchTerm, products, topCategories, parentCategories, childCategories]);
+    }, [searchTerm, products, categories]);
 
     const handleSearchChange = (event) => {
         // console.log("Search term updated:", event.target.value);
@@ -149,22 +140,7 @@ const LiveSearch = () => {
                                 <h6 className="mt-3">Categories</h6>
                                 <ul className="list-group mt-2 search-results-list list-unstyled d-flex flex-row gap-4">
                                     {filteredCategories.map((category) => {
-                                        // console.log("Filtered category:", category);
-
-                                        let categoryUrl = ""; // Determine URL based on category type
-                                        if (category.topCategory) {
-                                            // ParentCategory
-                                            categoryUrl = `/parentcat/${category._id}`;
-                                            // console.log(`ParentCategory URL: ${categoryUrl}`);
-                                        } else if (category.parent) {
-                                            // ChildCategory
-                                            categoryUrl = `/childcat/${category._id}`;
-                                            // console.log(`ChildCategory URL: ${categoryUrl}`);
-                                        } else {
-                                            // TopCategory
-                                            categoryUrl = `/${category.name.toLowerCase().replace(/\s+/g, '-')}`;
-                                            // console.log(`TopCategory URL: ${categoryUrl}`);
-                                        }
+                                        const categoryUrl = `/c/${category.slug || category._id}`;
 
                                         return (
                                             <li key={category._id} className="search-result-item">

@@ -12,6 +12,13 @@ import RoleManagement from './Components/Roles/RoleManagement';
 import RoleEditorPage from './Components/Roles/RoleEditorPage';
 import StaffManagement from './Components/Staff/StaffManagement';
 import AuditLogs from './Components/AuditLogs/AuditLogs';
+import ViewCategories from './Components/Categories/UnifiedCategory/ViewCategories';
+import AddCategory from './Components/Categories/UnifiedCategory/AddCategory';
+import NavigationManager from './Components/Navigation/NavigationManager';
+import MenuItemsEditor from './Components/Navigation/MenuItemsEditor';
+import ViewCmsPages from './Components/CmsPages/ViewCmsPages';
+import AddCmsPage from './Components/CmsPages/AddCmsPage';
+import ArchiveCenter from './Components/ArchiveCenter/ArchiveCenter';
 
 const App = () => {
   return (
@@ -112,50 +119,74 @@ function AppContent() {
           }
         />
         <Route
-          path="/addtopcategory"
-          element={
-            <RequireAdminAuth requiredAnyPermissions={['categories.create', 'categories.update']}>
-              <AdminPanel activeTab="addTopCategory" />
-            </RequireAdminAuth>
-          }
-        />
-        <Route
-          path="/viewtopcategory"
+          path="/categories"
           element={
             <RequireAdminAuth requiredPermission="categories.view">
-              <AdminPanel activeTab="viewTopCategory" />
+              <ViewCategories />
             </RequireAdminAuth>
           }
         />
         <Route
-          path="/parentcategories/add"
+          path="/categories/add"
           element={
-            <RequireAdminAuth requiredAnyPermissions={['categories.create', 'categories.update']}>
-              <AdminPanel activeTab="addParentCategory" />
+            <RequireAdminAuth requiredPermission="categories.create">
+              <AddCategory />
             </RequireAdminAuth>
           }
         />
         <Route
-          path="/parentcategories/view"
+          path="/categories/edit/:id"
           element={
-            <RequireAdminAuth requiredPermission="categories.view">
-              <AdminPanel activeTab="viewParentCategories" />
+            <RequireAdminAuth requiredPermission="categories.update">
+              <AddCategory />
             </RequireAdminAuth>
           }
         />
         <Route
-          path="/childcategories/add"
+          path="/navigation"
           element={
-            <RequireAdminAuth requiredAnyPermissions={['categories.create', 'categories.update']}>
-              <AdminPanel activeTab="addChildCategory" />
+            <RequireAdminAuth requiredAnyPermissions={['navigation.view', 'navigation.manage']}>
+              <NavigationManager />
             </RequireAdminAuth>
           }
         />
         <Route
-          path="/childcategories/view"
+          path="/navigation/:menuId"
           element={
-            <RequireAdminAuth requiredPermission="categories.view">
-              <AdminPanel activeTab="viewChildCategories" />
+            <RequireAdminAuth requiredAnyPermissions={['navigation.view', 'navigation.manage']}>
+              <MenuItemsEditor />
+            </RequireAdminAuth>
+          }
+        />
+        <Route
+          path="/pages"
+          element={
+            <RequireAdminAuth requiredAnyPermissions={['pages.view', 'pages.manage']}>
+              <ViewCmsPages />
+            </RequireAdminAuth>
+          }
+        />
+        <Route
+          path="/pages/add"
+          element={
+            <RequireAdminAuth requiredPermission="pages.manage">
+              <AddCmsPage />
+            </RequireAdminAuth>
+          }
+        />
+        <Route
+          path="/pages/edit/:id"
+          element={
+            <RequireAdminAuth requiredPermission="pages.manage">
+              <AddCmsPage />
+            </RequireAdminAuth>
+          }
+        />
+        <Route
+          path="/archive"
+          element={
+            <RequireAdminAuth requiredAnyPermissions={['categories.view']}>
+              <ArchiveCenter />
             </RequireAdminAuth>
           }
         />
