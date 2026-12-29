@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { sendContactForm } = require('../controllers/contactController');
+const { sendContactForm, contactFormLimiter } = require('../controllers/contactController');
 
 // Define the route for contact form submission
-router.post('/', sendContactForm);
+router.post('/', contactFormLimiter, sendContactForm);
 
 module.exports = router;

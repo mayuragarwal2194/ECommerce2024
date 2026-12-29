@@ -1,6 +1,6 @@
 const size = require('../models/size'); 
 
-// Helper function to clean up category name
+// Helper function to normalize size name
 const cleanName = (name) => {
   return name.toLowerCase().trim().replace(/\s+/g, ' ');
 };

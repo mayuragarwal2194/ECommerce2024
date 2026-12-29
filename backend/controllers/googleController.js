@@ -8,14 +8,15 @@ const jwt = require('jsonwebtoken');
 
 // Google sign-up logic
 exports.googleSignUp = async (req, res) => {
-  const { token: googleToken } = req.body; // Token from Google
-
-  console.log("Received token:", googleToken); // Log the received token
+  const { token: googleToken } = req.body || {}; // Token from Google
 
   // Perform validation for the token
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({ errors: errors.array() });
+  }
+  if (typeof googleToken !== 'string' || !googleToken.trim()) {
+    return res.status(400).json({ message: 'Google token is required.' });
   }
 
   try {
@@ -26,14 +27,11 @@ exports.googleSignUp = async (req, res) => {
     });
 
     const payload = ticket.getPayload();
-    console.log('Decoded payload audience:', payload.aud); // Log the audience
 
     const { email, name, sub: googleId, picture } = payload; // Extract user info
-    console.log("Decoded payload:", { email, name, googleId, picture }); // Log decoded payload
 
     // Check if the user already exists in the database
     let user = await User.findOne({ email });
-    console.log("User found in database:", user); // Log user found (or not)
 
     if (user) {
       // If the user already exists, check if they are registered via Google
@@ -66,9 +64,7 @@ exports.googleSignUp = async (req, res) => {
       // Do not include password here
     });
 
-    console.log("Creating new user:", user); // Log user being created
     await user.save();
-    console.log("User saved successfully:", user); // Log confirmation of user save
 
     // Issue a secure token
     const jwtPayload = {
@@ -83,7 +79,7 @@ exports.googleSignUp = async (req, res) => {
       token: jwtToken,
     });
   } catch (err) {
-    console.error("Error in googleSignUp:", err.message); // Log error message
+    console.error('Error in googleSignUp:', err?.name || 'Error', err?.code || '');
     res.status(500).send('Server Error');
   }
 };
@@ -93,12 +89,15 @@ exports.googleSignUp = async (req, res) => {
 exports.googleLogin = async (req, res) => {
 
   // Get the Google ID token from the request body
-  const { token } = req.body;
+  const { token } = req.body || {};
 
   // Perform validation for the token
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({ errors: errors.array() });
+  }
+  if (typeof token !== 'string' || !token.trim()) {
+    return res.status(400).json({ message: 'Google token is required.' });
   }
 
   try {
@@ -145,7 +144,7 @@ exports.googleLogin = async (req, res) => {
     // Send the JWT token back to the frontend
     res.status(200).json({ token: jwtToken });
   } catch (err) {
-    console.error(err.message);
+    console.error('Error in googleLogin:', err?.name || 'Error', err?.code || '');
     res.status(500).send('Server Error');
   }
 };

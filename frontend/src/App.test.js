@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
-test('renders learn react link', () => {
+test('renders storefront navigation and homepage landmarks', () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  const logoLinks = screen.getAllByRole('link', { name: /visit fashionfusion homepage/i });
+  expect(logoLinks.length).toBeGreaterThan(0);
+  expect(screen.getByText(/browse by/i)).toBeInTheDocument();
 });
