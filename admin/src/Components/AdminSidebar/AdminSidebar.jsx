@@ -135,6 +135,7 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
   const canAccessNavigation = hasAnyPermission(['navigation.view', 'navigation.manage']);
   const canAccessPages = hasAnyPermission(['pages.view', 'pages.manage']);
   const canAccessArchive = hasAnyPermission(['categories.view']);
+  const canAccessContacts = hasAnyPermission(['contacts.view', 'contacts.manage']);
   const canAccessRoles = hasAnyPermission(['roles.view', 'roles.create', 'roles.manage']);
   const canAccessStaff = hasAnyPermission(['admins.view', 'admins.create', 'admins.manage']);
   const canAccessAuditLogs = hasPermission('auditLogs.view');
@@ -231,6 +232,7 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
   const isProductsActive = matchesPrefixes(pathname, ['/viewproduct', '/addproduct', '/edit']);
   const isNavigationActive = matchesPrefixes(pathname, ['/navigation']);
   const isPagesActive = matchesPrefixes(pathname, ['/pages']);
+  const isContactsActive = matchesPrefixes(pathname, ['/contacts']);
   const isArchiveActive = matchesPrefixes(pathname, ['/archive']);
   const isAnyCategoryActive = CATEGORY_SUB_ITEMS.some((item) =>
     matchesPrefixes(pathname, item.matchPrefixes)
@@ -540,6 +542,35 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
                   className={`h-[18px] w-[18px] ${isPagesActive ? 'text-sidebar-accent' : ''}`}
                 />
                 {!collapsed && <span className="truncate">CMS Pages</span>}
+              </Link>
+            )}
+
+            {canAccessContacts && (
+              <Link
+                to="/contacts"
+                onClick={handleNavClick}
+                title={collapsed ? 'Contact Messages' : undefined}
+                aria-label={collapsed ? 'Contact Messages' : undefined}
+                aria-current={isContactsActive ? 'page' : undefined}
+                className={`relative flex items-center rounded-md py-2 type-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-accent ${
+                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } ${
+                  isContactsActive
+                    ? 'bg-sidebar-active font-semibold text-sidebar-text'
+                    : 'text-sidebar-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text'
+                }`}
+              >
+                {isContactsActive && (
+                  <span
+                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-sidebar-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <StitchIcon
+                  name="notifications"
+                  className={`h-[18px] w-[18px] ${isContactsActive ? 'text-sidebar-accent' : ''}`}
+                />
+                {!collapsed && <span className="truncate">Contact Messages</span>}
               </Link>
             )}
 

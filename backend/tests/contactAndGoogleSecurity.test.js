@@ -291,4 +291,97 @@ describe('Phase 3C: Contact API Hardening & Google OAuth Logging Security', () =
     });
     assert.equal(blockedRes.status, 429);
   });
+
+  it('returns 500 and sends no emails when database save fails', async () => {
+    const prevSave = Contact.prototype.save;
+    Contact.prototype.save = async () => {
+      throw new Error('DB_WRITE_FAILED');
+    };
+
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'Riya Sharma',
+          email: 'riya@example.com',
+          message: 'Order inquiry',
+        }),
+      });
+      assert.equal(res.status, 500);
+      assert.equal(await res.text(), 'Error processing contact form');
+      assert.equal(savedContacts.length, 0);
+      assert.equal(sentEmails.length, 0);
+    } finally {
+      Contact.prototype.save = prevSave;
+    }
+  });
+
+  it('still returns 200 and preserves saved inquiry if owner notification email fails', async () => {
+    const prevCreateTransport = nodemailer.createTransport;
+    nodemailer.createTransport = (transportConfig) => ({
+      sendMail: async (mailOptions) => {
+        if (mailOptions.to === 'trusted-owner@marwarshop.test') {
+          const err = new Error('SMTP owner failure');
+          err.code = 'ESMTP_OWNER';
+          throw err;
+        }
+        sentEmails.push({ transportConfig, mailOptions });
+        return { accepted: [mailOptions.to] };
+      },
+    });
+
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'Riya Sharma',
+          email: 'riya@example.com',
+          message: 'Order inquiry',
+        }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), 'Message sent successfully');
+      assert.equal(savedContacts.length, 1);
+      assert.equal(sentEmails.length, 1);
+      assert.equal(sentEmails[0].mailOptions.to, 'riya@example.com');
+    } finally {
+      nodemailer.createTransport = prevCreateTransport;
+    }
+  });
+
+  it('still returns 200 and preserves saved inquiry if customer confirmation email fails', async () => {
+    const prevCreateTransport = nodemailer.createTransport;
+    nodemailer.createTransport = (transportConfig) => ({
+      sendMail: async (mailOptions) => {
+        if (mailOptions.to === 'riya@example.com') {
+          const err = new Error('SMTP confirmation failure');
+          err.code = 'ESMTP_USER';
+          throw err;
+        }
+        sentEmails.push({ transportConfig, mailOptions });
+        return { accepted: [mailOptions.to] };
+      },
+    });
+
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'Riya Sharma',
+          email: 'riya@example.com',
+          message: 'Order inquiry',
+        }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), 'Message sent successfully');
+      assert.equal(savedContacts.length, 1);
+      assert.equal(sentEmails.length, 1);
+      assert.equal(sentEmails[0].mailOptions.to, 'trusted-owner@marwarshop.test');
+    } finally {
+      nodemailer.createTransport = prevCreateTransport;
+    }
+  });
 });

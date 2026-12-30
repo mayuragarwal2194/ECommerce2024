@@ -15,6 +15,7 @@ const ENTITY_ALLOWLISTS = {
   Coupon: ['id', 'code', 'discountType', 'discountValue', 'minimumOrderValue', 'maximumDiscountValue', 'expiresAt', 'isActive'],
   ShippingRule: ['id', 'minOrderValue', 'maxOrderValue', 'shippingCharge', 'isActive'],
   Size: ['id', 'sizeName', 'description'],
+  Contact: ['id', 'username', 'email', 'status', 'submittedAt', 'updatedAt'],
 };
 
 const isPlainObject = (value) =>

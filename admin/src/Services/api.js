@@ -618,6 +618,59 @@ export const deleteCmsPage = async (id) => {
   return response.json();
 };
 
+export const getAdminContacts = async ({
+  page = 1,
+  limit = 15,
+  search = '',
+  status = 'all',
+} = {}) => {
+  const params = new URLSearchParams();
+  if (page !== undefined) params.set('page', String(page));
+  if (limit !== undefined) params.set('limit', String(limit));
+  if (search && search.trim()) params.set('search', search.trim());
+  if (status && status !== 'all') params.set('status', status);
+  const qs = params.toString();
+  const response = await adminFetch(`/api/v1/admin/contacts${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch contact submissions'));
+  }
+  return response.json();
+};
+
+export const getAdminContactById = async (id) => {
+  const response = await adminFetch(`/api/v1/admin/contacts/${id}`, {
+    method: 'GET',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch contact details'));
+  }
+  return response.json();
+};
+
+export const updateAdminContact = async (id, payload) => {
+  const response = await adminFetch(`/api/v1/admin/contacts/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update contact submission'));
+  }
+  return response.json();
+};
+
+export const deleteAdminContact = async (id) => {
+  const response = await adminFetch(`/api/v1/admin/contacts/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to delete contact submission'));
+  }
+  return response.json();
+};
+
 export const getArchiveItemsRequest = async ({
   module = '',
   search = '',

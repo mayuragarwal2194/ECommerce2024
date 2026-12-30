@@ -19,6 +19,7 @@ import MenuItemsEditor from './Components/Navigation/MenuItemsEditor';
 import ViewCmsPages from './Components/CmsPages/ViewCmsPages';
 import AddCmsPage from './Components/CmsPages/AddCmsPage';
 import ArchiveCenter from './Components/ArchiveCenter/ArchiveCenter';
+import ContactManagement from './Components/Contacts/ContactManagement';
 
 const App = () => {
   return (
@@ -187,6 +188,14 @@ function AppContent() {
           element={
             <RequireAdminAuth requiredAnyPermissions={['categories.view']}>
               <ArchiveCenter />
+            </RequireAdminAuth>
+          }
+        />
+        <Route
+          path="/contacts"
+          element={
+            <RequireAdminAuth requiredAnyPermissions={['contacts.view', 'contacts.manage']}>
+              <ContactManagement />
             </RequireAdminAuth>
           }
         />

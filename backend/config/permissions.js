@@ -215,6 +215,22 @@ const PERMISSION_GROUPS = Object.freeze([
       }),
     ]),
   }),
+  Object.freeze({
+    group: 'contacts',
+    label: 'Contacts',
+    permissions: Object.freeze([
+      Object.freeze({
+        key: 'contacts.view',
+        label: 'View Contact Submissions',
+        description: 'View customer contact form submissions and details.',
+      }),
+      Object.freeze({
+        key: 'contacts.manage',
+        label: 'Manage Contact Submissions',
+        description: 'Update contact submission status, admin notes, and delete submissions.',
+      }),
+    ]),
+  }),
 ]);
 
 const PERMISSIONS = Object.freeze(

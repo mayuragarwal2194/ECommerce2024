@@ -129,6 +129,7 @@ const startServer = async () => {
     app.use('/api/v1/pages', publicCmsPageRoutes);
     app.use('/api/v1/admin/pages', adminCmsPageRoutes);
     app.use('/api/v1/admin/archive', adminArchiveRoutes);
+    app.use('/api/v1/admin/contacts', contactRoutes.adminContactRoutes);
 
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);

@@ -802,4 +802,32 @@ export const removeCoupon = async () => {
   }
 };
 
+export const submitContactForm = async (formData) => {
+  const response = await fetch(`${API_URL}/api/v1/contact`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(formData),
+  });
+
+  const contentType = response.headers.get('content-type') || '';
+  let message = '';
+
+  if (contentType.includes('application/json')) {
+    const data = await response.json().catch(() => null);
+    if (data && typeof data.message === 'string') {
+      message = data.message;
+    }
+  } else {
+    message = (await response.text().catch(() => '')).trim();
+  }
+
+  return {
+    ok: response.ok,
+    status: response.status,
+    message,
+  };
+};
+
 

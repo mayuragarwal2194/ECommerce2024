@@ -1,65 +1,100 @@
 import React, { useState, useEffect } from 'react';
-import './Contact.css'
-import { useAuth0 } from '@auth0/auth0-react';
-import { API_URL } from '../../services/api';
+import './Contact.css';
+import { useUser } from '../../Context/UserContext';
+import { submitContactForm } from '../../services/api';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Contact = () => {
-  const { isAuthenticated, user } = useAuth0();
+  const { userInfo } = useUser();
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     message: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState('');
+  const [submitStatus, setSubmitStatus] = useState({ type: '', text: '' });
 
-  // Populate username and email if the user is authenticated
+  // Prefill username and email for authenticated users without overwriting typed input
   useEffect(() => {
-    if (isAuthenticated) {
-      setFormData({
-        username: user.name || '',
-        email: user.email || '',
-        message: ''
-      });
-    }
-  }, [isAuthenticated, user]);
+    if (!userInfo) return;
+    setFormData((prev) => ({
+      ...prev,
+      username: prev.username || userInfo.username || userInfo.name || '',
+      email: prev.email || userInfo.email || '',
+    }));
+  }, [userInfo]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       [name]: value
-    });
+    }));
+  };
+
+  const validateForm = () => {
+    const cleanUsername = formData.username.trim();
+    const cleanEmail = formData.email.trim();
+    const cleanMessage = formData.message.trim();
+
+    if (cleanUsername.length < 3 || cleanUsername.length > 100) {
+      return 'Username must be between 3 and 100 characters.';
+    }
+    if (!cleanEmail || cleanEmail.length > 254 || !EMAIL_REGEX.test(cleanEmail)) {
+      return 'Please provide a valid email address (max 254 characters).';
+    }
+    if (cleanMessage.length < 1 || cleanMessage.length > 5000) {
+      return 'Message must be between 1 and 5000 characters.';
+    }
+    return '';
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setSubmitStatus({ type: '', text: '' });
+
+    const validationError = validateForm();
+    if (validationError) {
+      setSubmitStatus({ type: 'error', text: validationError });
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/contact`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(formData)
+      const result = await submitContactForm({
+        username: formData.username.trim(),
+        email: formData.email.trim(),
+        message: formData.message.trim(),
       });
 
-      if (response.ok) {
-        setSubmitStatus('Message sent successfully!');
+      if (result.ok) {
+        setSubmitStatus({
+          type: 'success',
+          text: result.message || 'Message sent successfully!',
+        });
+        setFormData({
+          username: '',
+          email: '',
+          message: ''
+        });
       } else {
-        setSubmitStatus('Error sending message.');
+        setSubmitStatus({
+          type: 'error',
+          text: result.message || 'Error sending message. Please try again.',
+        });
       }
     } catch (error) {
       console.error('Error submitting form:', error);
-      setSubmitStatus('An error occurred while sending the message.');
+      setSubmitStatus({
+        type: 'error',
+        text: 'An error occurred while sending the message. Please try again.',
+      });
     } finally {
       setIsSubmitting(false);
-      setFormData({
-        username: '',
-        email: '',
-        message: ''
-      });
     }
   };
 
@@ -70,7 +105,15 @@ const Contact = () => {
           <h3 className="section-head">Contact Us</h3>
         </div>
         <div className="contact-form w-50 m-auto">
-          {submitStatus && <p className="text-center">{submitStatus}</p>}
+          {submitStatus.text && (
+            <div
+              className={`alert ${submitStatus.type === 'success' ? 'alert-success' : 'alert-danger'} text-center`}
+              role={submitStatus.type === 'error' ? 'alert' : 'status'}
+              aria-live="polite"
+            >
+              {submitStatus.text}
+            </div>
+          )}
           <form onSubmit={handleSubmit}>
             <div className="mb-3">
               <label htmlFor="username" className="form-label cursor-pointer">Username</label>
@@ -82,7 +125,9 @@ const Contact = () => {
                 value={formData.username}
                 onChange={handleChange}
                 required
-                autoComplete="true"
+                minLength={3}
+                maxLength={100}
+                autoComplete="name"
                 disabled={isSubmitting}
               />
             </div>
@@ -97,7 +142,8 @@ const Contact = () => {
                 value={formData.email}
                 onChange={handleChange}
                 required
-                autoComplete="true"
+                maxLength={254}
+                autoComplete="email"
                 disabled={isSubmitting}
               />
             </div>
@@ -112,6 +158,7 @@ const Contact = () => {
                 value={formData.message}
                 onChange={handleChange}
                 required
+                maxLength={5000}
                 disabled={isSubmitting}
               ></textarea>
             </div>
