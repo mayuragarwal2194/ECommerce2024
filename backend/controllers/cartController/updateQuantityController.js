@@ -1,5 +1,6 @@
 const Cart = require('../../models/cart');
 const Product = require('../../models/product');
+const { syncCartCoupon } = require('../couponController');
 
 /* ==================== Main Controller ==================== */
 
@@ -45,6 +46,7 @@ exports.updateQuantity = async (req, res) => {
     // Step 5: Update the cart item and cart totals
     updateCartItem(cart, itemIndex, quantity);
     updateCartTotal(cart);
+    await syncCartCoupon(cart);
 
     // Step 6: Save the cart and respond
     await cart.save();

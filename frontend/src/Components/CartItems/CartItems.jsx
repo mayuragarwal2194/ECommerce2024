@@ -47,16 +47,7 @@ const CartItems = () => {
           </div>
         ))}
         {/* Cart Total Section */}
-        <div className="row mt-5">
-          <div className="col-md-6">
-            <div className="mb-3">
-              <label htmlFor="promoCode" className="form-label cursor-pointer">If you have a promo code, enter it here:</label>
-              <div className="d-flex">
-                <input type="text" className="form-control" id="promoCode" placeholder="Promo code" />
-                <button className="btn btn-outline-secondary promo-apply-btn text-white" type="button">Apply</button>
-              </div>
-            </div>
-          </div>
+        <div className="row mt-5 justify-content-end">
           <div className="col-md-6">
             <div className="custom-card">
               <div className="card-body">

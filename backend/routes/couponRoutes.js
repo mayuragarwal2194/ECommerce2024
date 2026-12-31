@@ -1,5 +1,5 @@
 const express = require('express');
-const { addCoupon, deleteCoupon, editCoupon, verifyCoupon, applyDiscount, getAllCoupons, removeCoupon } = require('../controllers/couponController');
+const { addCoupon, deleteCoupon, editCoupon, verifyCoupon, verifyCouponLimiter, applyDiscount, getAllCoupons, removeCoupon } = require('../controllers/couponController');
 const { uploadNone } = require('../config/multerConfig');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { adminAuthMiddleware, requirePermission } = require('../middleware/adminAuthMiddleware');
@@ -13,7 +13,7 @@ router.put('/:id', adminAuthMiddleware, requirePermission('coupons.manage'), aud
 router.get('/', adminAuthMiddleware, requirePermission('coupons.view'), getAllCoupons);
 
 // Verify coupon route
-router.post('/verify', uploadNone, verifyCoupon);
+router.post('/verify', verifyCouponLimiter, uploadNone, verifyCoupon);
 
 // Apply discount route
 router.post('/apply', uploadNone, authMiddleware, applyDiscount);

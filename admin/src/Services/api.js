@@ -707,3 +707,53 @@ export const getAvailableSizes = async () => {
     throw error;
   }
 };
+
+export const getAdminCoupons = async ({ page = 1, limit = 15, search = '', status = 'all' } = {}) => {
+  const params = new URLSearchParams();
+  if (page) params.set('page', String(page));
+  if (limit) params.set('limit', String(limit));
+  if (search && search.trim()) params.set('search', search.trim());
+  if (status && status !== 'all') params.set('status', status);
+  const qs = params.toString();
+  const response = await adminFetch(`/api/v1/coupon${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to fetch coupons'));
+  }
+  return response.json();
+};
+
+export const createAdminCoupon = async (payload) => {
+  const response = await adminFetch('/api/v1/coupon', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to create coupon'));
+  }
+  return response.json();
+};
+
+export const updateAdminCoupon = async (id, payload) => {
+  const response = await adminFetch(`/api/v1/coupon/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to update coupon'));
+  }
+  return response.json();
+};
+
+export const deleteAdminCoupon = async (id) => {
+  const response = await adminFetch(`/api/v1/coupon/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, 'Failed to delete coupon'));
+  }
+  return response.json();
+};

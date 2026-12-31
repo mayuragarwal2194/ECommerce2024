@@ -20,11 +20,12 @@ import ViewCmsPages from './Components/CmsPages/ViewCmsPages';
 import AddCmsPage from './Components/CmsPages/AddCmsPage';
 import ArchiveCenter from './Components/ArchiveCenter/ArchiveCenter';
 import ContactManagement from './Components/Contacts/ContactManagement';
+import CouponManagement from './Components/Coupons/CouponManagement';
 
 const App = () => {
   return (
     <div className="App">
-      <BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AppContent />
       </BrowserRouter>
     </div>
@@ -196,6 +197,14 @@ function AppContent() {
           element={
             <RequireAdminAuth requiredAnyPermissions={['contacts.view', 'contacts.manage']}>
               <ContactManagement />
+            </RequireAdminAuth>
+          }
+        />
+        <Route
+          path="/coupons"
+          element={
+            <RequireAdminAuth requiredAnyPermissions={['coupons.view', 'coupons.manage']}>
+              <CouponManagement />
             </RequireAdminAuth>
           }
         />

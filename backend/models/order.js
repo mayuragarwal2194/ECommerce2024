@@ -129,5 +129,6 @@ orderSchema.index(
   }
 );
 orderSchema.index({ userId: 1, createdAt: -1 });
+orderSchema.index({ userId: 1, couponCode: 1, status: 1 });
 
 module.exports = mongoose.model('Order', orderSchema);

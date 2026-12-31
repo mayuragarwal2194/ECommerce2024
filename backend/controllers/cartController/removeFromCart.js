@@ -1,5 +1,6 @@
 const Cart = require('../../models/cart');
 const mongoose = require('mongoose');
+const { syncCartCoupon } = require('../couponController');
 
 /* ==================== Main Controller ==================== */
 
@@ -34,6 +35,7 @@ exports.removeFromCart = async (req, res) => {
 
     // Step 4: Update total price and weight, then save the cart
     updateCartSummary(cart);
+    await syncCartCoupon(cart);
     await cart.save();
 
     res.status(200).json({ message: 'Product removed from cart.', cart });

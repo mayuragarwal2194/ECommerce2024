@@ -5,7 +5,7 @@ import { useCart } from '../../../Context/cartContext'; // Updated to use the Ca
 import { API_URL } from '../../../services/api';
 
 const CartDrawer = ({ isCartOpen, onClose, isSticky }) => {
-  const { cart, removeItemFromCart, getTotalPrice, getFinalPrice, shippingCharges, updateItemQuantity, closeCartDrawer } = useCart(); // Updated to use the CartContext
+  const { cart, removeItemFromCart, getFinalPrice, updateItemQuantity, closeCartDrawer } = useCart(); // Updated to use the CartContext
   const [isMobile, setIsMobile] = useState(false);
 
   // Function to determine screen size
@@ -184,18 +184,19 @@ const CartDrawer = ({ isCartOpen, onClose, isSticky }) => {
             <span>Subtotal</span>
             <span>₹{cart.totalPrice ? cart.totalPrice.toFixed(2) : '0.00'}</span>
           </div>
+          {Number(cart?.coupon?.discountAmount) > 0 && (
+            <div className="total-section">
+              <span>Discount ({cart.coupon.code})</span>
+              <span>-₹{Number(cart.coupon.discountAmount).toFixed(2)}</span>
+            </div>
+          )}
           <div className="total-section">
             <span>Shipping</span>
-            {/* Shipping charges from context */}
-            {/* <span>${shippingCharges}</span> */}
-            <span>Calculated at checkout</span>
+            <span>Free</span>
           </div>
           <div className="total-section">
             <span><strong>Total</strong></span>
-
-            {/* Total with shipping */}
-            {/* <span><strong>${getFinalPrice.toFixed(2)}</strong></span> */}
-            <span><strong>₹{getTotalPrice}</strong></span> {/* Total with shipping */}
+            <span><strong>₹{Math.max(0, Number(getFinalPrice) || 0).toFixed(2)}</strong></span>
           </div>
           <Link to={'/checkout'} className="ff-btn ff-btn-fill-dark text-capitalize text-decoration-none d-inline-block w-100 text-center" onClick={onClose}>
             Proceed to Checkout

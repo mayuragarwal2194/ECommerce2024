@@ -4,6 +4,7 @@ const Cart = require('../models/cart');
 const Coupon = require('../models/coupon');
 const Product = require('../models/product');
 const Order = require('../models/order');
+const { validateCouponForSubtotal } = require('./couponController');
 
 const DEFAULT_CURRENCY = 'INR';
 // Checkout UI (OrderSummary.jsx) explicitly offers free shipping; distance-based ShippingRule is not wired into checkout.
@@ -198,40 +199,18 @@ const calculateServerCheckoutAmountPaise = async (userId) => {
   let discountPaise = 0;
   let appliedCouponCode = null;
   if (cart.coupon && isNonEmptyString(cart.coupon.code)) {
-    const code = cart.coupon.code.trim();
-    const coupon = await Coupon.findOne({ code });
-    const now = new Date();
-    const minOrderPaise = toPaise(coupon?.minimumOrderValue || 0);
-    const discountValue = Number(coupon?.discountValue);
-
-    const isCouponValid =
-      coupon &&
-      coupon.isActive === true &&
-      (!coupon.expiresAt || new Date(coupon.expiresAt) >= now) &&
-      minOrderPaise !== null &&
-      subtotalPaise >= minOrderPaise &&
-      Number.isFinite(discountValue) &&
-      discountValue > 0;
-
-    if (isCouponValid) {
-      if (coupon.discountType === 'percentage' && discountValue <= 100) {
-        discountPaise = Math.round((subtotalPaise * discountValue) / 100);
-        if (coupon.maximumDiscountValue !== undefined && coupon.maximumDiscountValue !== null) {
-          const maxDiscountPaise = toPaise(coupon.maximumDiscountValue);
-          if (maxDiscountPaise !== null) {
-            discountPaise = Math.min(discountPaise, maxDiscountPaise);
-          }
-        }
-        appliedCouponCode = coupon.code;
-      } else if (coupon.discountType === 'fixed') {
-        const fixedPaise = toPaise(discountValue);
-        if (fixedPaise !== null) {
-          discountPaise = fixedPaise;
-          appliedCouponCode = coupon.code;
-        }
-      }
-      discountPaise = Math.min(Math.max(0, discountPaise), subtotalPaise);
+    const validation = await validateCouponForSubtotal({
+      code: cart.coupon.code,
+      subtotalPaise,
+      userId,
+    });
+    if (!validation.isValid) {
+      return {
+        error: validation.message || 'Applied coupon is no longer valid. Please remove or replace it.',
+      };
     }
+    discountPaise = validation.discountPaise;
+    appliedCouponCode = validation.coupon.code;
   }
 
   const shippingPaise = SHIPPING_CHARGES_PAISE;
@@ -329,6 +308,140 @@ exports.checkout = async (req, res) => {
   }
 };
 
+const RESERVATION_TTL_MS = 2 * 60 * 1000;
+const SAME_ORDER_RACE_WAIT_MS = 50;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const reconcileCouponReservations = async (couponCode, now) => {
+  const coupon = await Coupon.findOne({ code: couponCode });
+  if (!coupon || !Array.isArray(coupon.activeReservations) || coupon.activeReservations.length === 0) {
+    return coupon;
+  }
+
+  const expiredReservations = coupon.activeReservations.filter(
+    (r) => r && r.orderId && (!r.expiresAt || new Date(r.expiresAt) <= now)
+  );
+  if (expiredReservations.length === 0) {
+    return coupon;
+  }
+
+  const expiredOrderIds = expiredReservations.map((r) => r.orderId);
+  const existingOrders = typeof Order.find === 'function'
+    ? await Order.find({ _id: { $in: expiredOrderIds } })
+    : [];
+  const paidOrderIdSet = new Set(
+    (Array.isArray(existingOrders) ? existingOrders : [])
+      .filter((o) => o && o.status === 'paid')
+      .map((o) => String(o._id))
+  );
+
+  const unpaidOrderIds = [];
+  for (const r of expiredReservations) {
+    const idStr = String(r.orderId);
+    if (paidOrderIdSet.has(idStr)) {
+      await finalizeCouponReservation(couponCode, r.orderId);
+    } else {
+      unpaidOrderIds.push(r.orderId);
+    }
+  }
+
+  if (unpaidOrderIds.length > 0 && typeof Coupon.updateOne === 'function') {
+    await Coupon.updateOne(
+      { code: couponCode },
+      { $pull: { activeReservations: { orderId: { $in: unpaidOrderIds } } } }
+    );
+  }
+
+  return Coupon.findOne({ code: couponCode });
+};
+
+const reserveCouponSlot = async (couponCode, orderId, userId, userPaidCount, now) => {
+  const reservationExpiry = new Date(now.getTime() + RESERVATION_TTL_MS);
+  return Coupon.findOneAndUpdate(
+    {
+      code: couponCode,
+      isActive: true,
+      $or: [{ expiresAt: null }, { expiresAt: { $gte: now } }],
+      'activeReservations.orderId': { $ne: orderId },
+      $expr: {
+        $and: [
+          {
+            $or: [
+              { $eq: [{ $ifNull: ['$usageLimit', null] }, null] },
+              {
+                $lt: [
+                  { $add: ['$usedCount', { $size: { $ifNull: ['$activeReservations', []] } }] },
+                  '$usageLimit',
+                ],
+              },
+            ],
+          },
+          {
+            $or: [
+              { $eq: [{ $ifNull: ['$perUserLimit', null] }, null] },
+              {
+                $lt: [
+                  {
+                    $add: [
+                      userPaidCount,
+                      {
+                        $size: {
+                          $filter: {
+                            input: { $ifNull: ['$activeReservations', []] },
+                            as: 'res',
+                            cond: { $eq: ['$$res.userId', userId] },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  '$perUserLimit',
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      $push: {
+        activeReservations: {
+          orderId,
+          userId,
+          expiresAt: reservationExpiry,
+        },
+      },
+    },
+    { new: true }
+  );
+};
+
+const releaseCouponReservation = async (couponCode, orderId) => {
+  if (!couponCode || !orderId) return;
+  try {
+    await Coupon.findOneAndUpdate(
+      { code: couponCode, 'activeReservations.orderId': orderId },
+      { $pull: { activeReservations: { orderId } } },
+      { new: true }
+    );
+  } catch (err) {
+    console.error('Error releasing coupon reservation:', err.message);
+  }
+};
+
+const finalizeCouponReservation = async (couponCode, orderId) => {
+  if (!couponCode || !orderId) return;
+  await Coupon.findOneAndUpdate(
+    { code: couponCode, 'activeReservations.orderId': orderId },
+    {
+      $pull: { activeReservations: { orderId } },
+      $inc: { usedCount: 1 },
+    },
+    { new: true }
+  );
+};
+
 exports.verifyPayment = async (req, res) => {
   try {
     if (!req.user || !req.user.id) {
@@ -418,6 +531,13 @@ exports.verifyPayment = async (req, res) => {
 
     if (order.status === 'paid') {
       if (order.razorpayPaymentId === paymentId) {
+        if (order.couponCode) {
+          try {
+            await finalizeCouponReservation(order.couponCode, order._id);
+          } catch (_) {
+            // Best-effort finalization if an earlier crash left a reservation behind.
+          }
+        }
         return res.status(200).json({
           success: true,
           message: "Payment already verified",
@@ -474,24 +594,143 @@ exports.verifyPayment = async (req, res) => {
       });
     }
 
-    const updatedOrder = await Order.findOneAndUpdate(
-      {
-        _id: order._id,
-        userId: req.user.id,
-        razorpayOrderId: orderId,
-        status: 'created',
-      },
-      {
-        $set: {
+    let couponReserved = false;
+    const now = new Date();
+
+    if (order.couponCode) {
+      const coupon = await reconcileCouponReservations(order.couponCode, now);
+      if (
+        !coupon ||
+        coupon.isActive !== true ||
+        (coupon.expiresAt && now > new Date(coupon.expiresAt))
+      ) {
+        return res.status(409).json({
+          success: false,
+          message: "Applied coupon is no longer valid for redemption",
+        });
+      }
+
+      let userPaidCount = 0;
+      if (coupon.perUserLimit !== null && coupon.perUserLimit !== undefined) {
+        userPaidCount = await Order.countDocuments({
+          userId: order.userId,
+          couponCode: order.couponCode,
           status: 'paid',
-          razorpayPaymentId: paymentId,
-          paidAt: new Date(),
+        });
+        if (userPaidCount >= Number(coupon.perUserLimit)) {
+          return res.status(409).json({
+            success: false,
+            message: "You have reached the usage limit for this coupon",
+          });
+        }
+      }
+
+      const reservedCoupon = await reserveCouponSlot(
+        order.couponCode,
+        order._id,
+        order.userId,
+        userPaidCount,
+        now
+      );
+      if (!reservedCoupon) {
+        // Re-read order in case a simultaneous callback for this same order already won or is in flight
+        let latestOrder = await Order.findOne({ razorpayOrderId: orderId });
+        if (
+          latestOrder &&
+          String(latestOrder.userId) === String(req.user.id) &&
+          latestOrder.status === 'paid' &&
+          latestOrder.razorpayPaymentId === paymentId
+        ) {
+          return res.status(200).json({
+            success: true,
+            message: "Payment already verified",
+            orderId: latestOrder.razorpayOrderId,
+            paymentId: latestOrder.razorpayPaymentId,
+            status: latestOrder.status,
+          });
+        }
+
+        const refreshedCoupon = await Coupon.findOne({ code: order.couponCode });
+        const hasSameOrderInFlight =
+          refreshedCoupon &&
+          Array.isArray(refreshedCoupon.activeReservations) &&
+          refreshedCoupon.activeReservations.some(
+            (r) => r && String(r.orderId) === String(order._id)
+          );
+
+        if (hasSameOrderInFlight) {
+          await sleep(SAME_ORDER_RACE_WAIT_MS);
+          latestOrder = await Order.findOne({ razorpayOrderId: orderId });
+          if (
+            latestOrder &&
+            String(latestOrder.userId) === String(req.user.id) &&
+            latestOrder.status === 'paid' &&
+            latestOrder.razorpayPaymentId === paymentId
+          ) {
+            return res.status(200).json({
+              success: true,
+              message: "Payment already verified",
+              orderId: latestOrder.razorpayOrderId,
+              paymentId: latestOrder.razorpayPaymentId,
+              status: latestOrder.status,
+            });
+          }
+        }
+
+        return res.status(409).json({
+          success: false,
+          message: "This coupon has reached its usage limit",
+        });
+      }
+      couponReserved = true;
+
+      // Re-verify perUserLimit after acquiring the lock in case another order finalized just before reservation
+      if (coupon.perUserLimit !== null && coupon.perUserLimit !== undefined) {
+        const latestPaidCount = await Order.countDocuments({
+          userId: order.userId,
+          couponCode: order.couponCode,
+          status: 'paid',
+        });
+        if (latestPaidCount >= Number(coupon.perUserLimit)) {
+          await releaseCouponReservation(order.couponCode, order._id);
+          couponReserved = false;
+          return res.status(409).json({
+            success: false,
+            message: "You have reached the usage limit for this coupon",
+          });
+        }
+      }
+    }
+
+    let updatedOrder;
+    try {
+      updatedOrder = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          userId: req.user.id,
+          razorpayOrderId: orderId,
+          status: 'created',
         },
-      },
-      { new: true }
-    );
+        {
+          $set: {
+            status: 'paid',
+            razorpayPaymentId: paymentId,
+            paidAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+    } catch (updateError) {
+      if (couponReserved) {
+        await releaseCouponReservation(order.couponCode, order._id);
+      }
+      throw updateError;
+    }
 
     if (!updatedOrder) {
+      if (couponReserved) {
+        await releaseCouponReservation(order.couponCode, order._id);
+      }
       const latestOrder = await Order.findOne({ razorpayOrderId: orderId });
       if (
         latestOrder &&
@@ -511,6 +750,22 @@ exports.verifyPayment = async (req, res) => {
         success: false,
         message: "Order cannot be verified in its current state",
       });
+    }
+
+    if (order.couponCode && couponReserved) {
+      await finalizeCouponReservation(order.couponCode, order._id);
+    }
+
+    if (order.couponCode) {
+      try {
+        const userCart = await Cart.findOne({ userId: req.user.id });
+        if (userCart && userCart.coupon?.code === order.couponCode && typeof userCart.save === 'function') {
+          userCart.coupon = null;
+          await userCart.save();
+        }
+      } catch (_) {
+        // Non-fatal: do not fail verified payment if cart cleanup fails.
+      }
     }
 
     res.status(200).json({

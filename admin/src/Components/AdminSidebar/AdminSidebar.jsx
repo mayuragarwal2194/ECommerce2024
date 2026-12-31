@@ -136,6 +136,7 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
   const canAccessPages = hasAnyPermission(['pages.view', 'pages.manage']);
   const canAccessArchive = hasAnyPermission(['categories.view']);
   const canAccessContacts = hasAnyPermission(['contacts.view', 'contacts.manage']);
+  const canAccessCoupons = hasAnyPermission(['coupons.view', 'coupons.manage']);
   const canAccessRoles = hasAnyPermission(['roles.view', 'roles.create', 'roles.manage']);
   const canAccessStaff = hasAnyPermission(['admins.view', 'admins.create', 'admins.manage']);
   const canAccessAuditLogs = hasPermission('auditLogs.view');
@@ -233,6 +234,7 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
   const isNavigationActive = matchesPrefixes(pathname, ['/navigation']);
   const isPagesActive = matchesPrefixes(pathname, ['/pages']);
   const isContactsActive = matchesPrefixes(pathname, ['/contacts']);
+  const isCouponsActive = matchesPrefixes(pathname, ['/coupons']);
   const isArchiveActive = matchesPrefixes(pathname, ['/archive']);
   const isAnyCategoryActive = CATEGORY_SUB_ITEMS.some((item) =>
     matchesPrefixes(pathname, item.matchPrefixes)
@@ -571,6 +573,35 @@ const AdminSidebar = ({ isOpen = false, onClose, returnFocusRef }) => {
                   className={`h-[18px] w-[18px] ${isContactsActive ? 'text-sidebar-accent' : ''}`}
                 />
                 {!collapsed && <span className="truncate">Contact Messages</span>}
+              </Link>
+            )}
+
+            {canAccessCoupons && (
+              <Link
+                to="/coupons"
+                onClick={handleNavClick}
+                title={collapsed ? 'Coupons' : undefined}
+                aria-label={collapsed ? 'Coupons' : undefined}
+                aria-current={isCouponsActive ? 'page' : undefined}
+                className={`relative flex items-center rounded-md py-2 type-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-accent ${
+                  collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } ${
+                  isCouponsActive
+                    ? 'bg-sidebar-active font-semibold text-sidebar-text'
+                    : 'text-sidebar-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text'
+                }`}
+              >
+                {isCouponsActive && (
+                  <span
+                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-sidebar-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <StitchIcon
+                  name="payments"
+                  className={`h-[18px] w-[18px] ${isCouponsActive ? 'text-sidebar-accent' : ''}`}
+                />
+                {!collapsed && <span className="truncate">Coupons</span>}
               </Link>
             )}
 

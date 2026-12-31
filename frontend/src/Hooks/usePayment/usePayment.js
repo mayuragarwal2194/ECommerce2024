@@ -19,7 +19,16 @@ const usePayment = (userProfile) => {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to initiate checkout. Please try again.');
+        let errorMessage = 'Failed to initiate checkout. Please try again.';
+        try {
+          const errorBody = await response.json();
+          if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+            errorMessage = errorBody.message.trim();
+          }
+        } catch (_) {
+          // Keep safe fallback for malformed or non-JSON error responses
+        }
+        throw new Error(errorMessage);
       }
 
       const { order, key } = await response.json();
@@ -46,12 +55,21 @@ const usePayment = (userProfile) => {
               body: JSON.stringify(response),
             });
 
-            const verifyResult = await verifyResponse.json();
-            if (verifyResult.success) {
+            let verifyResult = null;
+            try {
+              verifyResult = await verifyResponse.json();
+            } catch (_) {
+              verifyResult = null;
+            }
+            if (verifyResponse.ok && verifyResult?.success) {
               alert('Payment successful!');
               window.location.href = '/thank-you';
             } else {
-              alert('Payment verification failed.');
+              const verifyError =
+                typeof verifyResult?.message === 'string' && verifyResult.message.trim()
+                  ? verifyResult.message.trim()
+                  : 'Payment verification failed.';
+              alert(verifyError);
             }
           } catch (verificationError) {
             console.error('Payment verification error:', verificationError);

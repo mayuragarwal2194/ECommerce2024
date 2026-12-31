@@ -71,9 +71,18 @@ const cartSchema = new mongoose.Schema({
 );
 // Middleware to initialize or update finalTotal based on totalPrice
 cartSchema.pre('save', function (next) {
+  if (!Array.isArray(this.items) || this.items.length === 0) {
+    this.coupon = null;
+    this.totalPrice = 0;
+    this.finalTotal = 0;
+    return next();
+  }
+
   if (this.isNew || this.isModified('totalPrice') || this.isModified('coupon')) {
-    // Ensure finalTotal reflects the updated totalPrice or applied discount
-    this.finalTotal = this.totalPrice - (this.coupon?.discountAmount || 0);
+    const total = Number(this.totalPrice) || 0;
+    const discount = Math.max(0, Number(this.coupon?.discountAmount) || 0);
+    // Ensure finalTotal reflects the updated totalPrice or applied discount and never goes negative
+    this.finalTotal = Math.max(0, Number((total - discount).toFixed(2)));
   }
   next();
 });

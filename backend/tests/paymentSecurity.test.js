@@ -314,7 +314,7 @@ describe('Payment Security Audit & Remediation', () => {
     }
   });
 
-  it('recalculates valid coupons once in paise and ignores expired or below-minimum coupons', async () => {
+  it('recalculates valid coupons once in paise and rejects expired or below-minimum coupons (fail-closed)', async () => {
     coupons.set('SAVE10', {
       code: 'SAVE10',
       discountType: 'percentage',
@@ -352,9 +352,7 @@ describe('Payment Security Audit & Remediation', () => {
       },
     });
     const withExpired = await calculateServerCheckoutAmountPaise(customerAId);
-    assert.equal(withExpired.discountPaise, 0);
-    assert.equal(withExpired.amountInPaise, 120000);
-    assert.equal(withExpired.couponCode, null);
+    assert.match(withExpired.error, /expired/i);
   });
 
   it('fails safely without leaking secrets when RAZORPAY_KEY_SECRET is missing', async () => {

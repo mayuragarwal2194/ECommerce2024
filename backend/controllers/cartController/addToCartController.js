@@ -2,6 +2,7 @@ const Cart = require('../../models/cart');
 const User = require('../../models/user');
 const Product = require('../../models/product');
 const Size = require('../../models/size');
+const { syncCartCoupon } = require('../couponController');
 
 // Main Add To Cart Function
 exports.addToCart = async (req, res) => {
@@ -181,5 +182,6 @@ async function updateCart(cart, { productId, variantId, resolvedSizeId, selected
   cart.totalWeight = totalWeight;
   cart.updatedAt = Date.now();
 
+  await syncCartCoupon(cart);
   return await cart.save();
 }

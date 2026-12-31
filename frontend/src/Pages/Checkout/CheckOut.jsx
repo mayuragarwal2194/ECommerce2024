@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
 import { useCart } from '../../Context/cartContext';
 import OrderSummary from './OrderSummary/OrderSummary';
 import useUserProfile from '../../Hooks/useUserProfile/useUserProfile';
@@ -8,9 +7,12 @@ import './Checkout.css';
 import SavedAddress from '../../Components/Profile/SavedAddress/SavedAddress';
 
 const CheckOut = () => {
-  const navigate = useNavigate();
-  const { cart, getTotalPrice, updateCart } = useCart();
-  const [finalTotal, setFinalTotal] = useState(cart?.finalTotal || getTotalPrice);
+  const { cart, getTotalPrice, getFinalPrice } = useCart();
+  const [finalTotal, setFinalTotal] = useState(getFinalPrice);
+
+  useEffect(() => {
+    setFinalTotal(getFinalPrice);
+  }, [getFinalPrice]);
   const { userProfile, defaultAddress } = useUserProfile();
   const { handleCheckout, isLoading } = usePayment(userProfile);
   const [showSavedAddress, setShowSavedAddress] = useState(false);
@@ -86,7 +88,6 @@ const CheckOut = () => {
           <OrderSummary
             cart={cart}
             getTotalPrice={getTotalPrice}
-            updateCart={updateCart}
             finalTotal={finalTotal}
             setFinalTotal={setFinalTotal}
           />
